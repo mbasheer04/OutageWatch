@@ -1,0 +1,21 @@
+html,
+body,
+#root,
+.map {
+  height: 100%;
+  margin: 0;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+#root {
+  height: 100dvh;
+}
+
+.map {
+  height: 100%;
+  width: 100%;
+}
