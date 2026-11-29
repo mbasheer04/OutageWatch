@@ -6,8 +6,8 @@
 
 - [ ] **FR-001:** The system shall display known power outages on an interactive map.
 - [x] **FR-002:** The user shall be able to pan and zoom the map.
-- [ ] **FR-003:** The user shall be able to view nearby outages.
-- [ ] **FR-004:** The user shall be able to select an outage to view its details.
+- [x] **FR-003:** The user shall be able to view nearby outages.
+- [x] **FR-004:** The user shall be able to select an outage to view its details.
 - [ ] **FR-005:** The system shall distinguish official utility outage data from community-submitted reports.
 
 ## 2. Outage details and status

@@ -1,8 +1,10 @@
 import { OutageMap } from './map/OutageMap'
-import { mockOutages } from './outages/mock'
+import { useOutages } from './outages/useOutages'
 
 function App() {
-  return <OutageMap outages={mockOutages} />
+  const { outages } = useOutages()
+
+  return <OutageMap outages={outages} />
 }
 
 export default App
