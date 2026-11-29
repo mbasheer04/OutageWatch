@@ -11,6 +11,7 @@ export const mockOutages: Outage[] = [
     startedAt: '2026-11-12T14:20:00.000Z',
     estimatedRestoreAt: '2026-11-12T22:00:00.000Z',
     lastUpdatedAt: '2026-11-12T18:05:00.000Z',
+    reportCount: 0,
   },
   {
     id: 'lon-1',
@@ -22,6 +23,7 @@ export const mockOutages: Outage[] = [
     startedAt: '2026-11-12T16:40:00.000Z',
     estimatedRestoreAt: null,
     lastUpdatedAt: '2026-11-12T17:10:00.000Z',
+    reportCount: 3,
   },
   {
     id: 'tok-1',
@@ -33,6 +35,7 @@ export const mockOutages: Outage[] = [
     startedAt: '2026-11-11T02:00:00.000Z',
     restoredAt: '2026-11-11T08:32:00.000Z',
     lastUpdatedAt: '2026-11-11T08:45:00.000Z',
+    reportCount: 0,
   },
   {
     id: 'syd-1',
@@ -44,6 +47,7 @@ export const mockOutages: Outage[] = [
     startedAt: '2026-11-12T01:15:00.000Z',
     estimatedRestoreAt: '2026-11-12T09:00:00.000Z',
     lastUpdatedAt: '2026-11-12T04:30:00.000Z',
+    reportCount: 2,
   },
   {
     id: 'sao-1',
@@ -55,5 +59,6 @@ export const mockOutages: Outage[] = [
     startedAt: '2026-11-10T20:00:00.000Z',
     restoredAt: '2026-11-11T03:12:00.000Z',
     lastUpdatedAt: '2026-11-11T03:20:00.000Z',
+    reportCount: 5,
   },
 ]

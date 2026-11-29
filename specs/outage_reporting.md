@@ -36,7 +36,7 @@ Because there's no backend, the plan builds the full reporting flow on the clien
     note?: string            // optional free text, length-capped
   }
   ```
-- Add `confirmations: number` (or `reportCount`) to `OutageBase` so community outages can show how many people are affected. Update the mock data to match.
+- Add `reportCount: number` to `OutageBase`: the number of community reports linked to the outage (the original report plus confirmations). Official outages start at 0, but people can still confirm them. Update the mock data to match.
 - **Done when:** types compile and the mock data includes the new field.
 
 ### Step 3: Add a data-access layer
