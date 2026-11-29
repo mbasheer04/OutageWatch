@@ -9,8 +9,8 @@ Let a user report that they are experiencing a power cut at a location, either b
 ## Where things stand today
 
 - The app is frontend-only (React 19 + Vite + react-leaflet). There is no backend or persistence.
-- Outages come from `src/outages/mock.ts` and are passed straight into `<OutageMap>` from `App.tsx`.
-- `Outage` (`src/outages/types.ts`) already has a `source: 'official' | 'community'` field, but markers don't show it yet.
+- Outages come from `frontend/src/outages/mock.ts` and are passed straight into `<OutageMap>` from `frontend/src/App.tsx`.
+- `Outage` (`frontend/src/outages/types.ts`) already has a `source: 'official' | 'community'` field, but markers don't show it yet.
 
 Because there's no backend, the plan builds the full reporting flow on the client first, behind a small data-access layer. A real API can then be swapped in later without touching the UI.
 
@@ -20,14 +20,14 @@ Because there's no backend, the plan builds the full reporting flow on the clien
 
 ### Step 1: Move outage data into app state
 
-- Add `src/outages/useOutages.ts`, a hook that holds the outage list in state, seeded from `mockOutages`.
+- Add `frontend/src/outages/useOutages.ts`, a hook that holds the outage list in state, seeded from `mockOutages`.
 - Expose `outages`, `addOutage(outage)` and `updateOutage(outage)`. These just store state. The report and confirmation logic lives in the service (Step 3), which returns the `Outage` the hook then stores.
 - `App.tsx` uses the hook instead of importing `mockOutages` directly.
 - **Done when:** the app looks and behaves exactly as before, but outages live in state.
 
 ### Step 2: Define the report model
 
-- In `src/outages/types.ts`, add:
+- In `frontend/src/outages/types.ts`, add:
   ```ts
   export type OutageReportInput = {
     lat: number
@@ -41,7 +41,7 @@ Because there's no backend, the plan builds the full reporting flow on the clien
 
 ### Step 3: Add a data-access layer
 
-- Add `src/outages/reportService.ts` with:
+- Add `frontend/src/outages/reportService.ts` with:
   - `submitReport(input): Promise<Outage>`
   - `confirmOutage(id): Promise<Outage>`
 - First version: an in-memory/`localStorage` implementation, so reports survive a page refresh during development.
@@ -50,7 +50,7 @@ Because there's no backend, the plan builds the full reporting flow on the clien
 
 ### Step 4: Add a "Report a power cut" entry point (FR-010)
 
-- Add a floating button over the map, e.g. `src/reporting/ReportButton.tsx`.
+- Add a floating button over the map, e.g. `frontend/src/reporting/ReportButton.tsx`.
 - Clicking it enters **report mode**: the map cursor changes, and a small panel tells the user "Tap the map where the power is out, or use your location".
 - Add a cancel action to leave report mode.
 - **Done when:** the user can enter and leave report mode.
@@ -66,15 +66,15 @@ Because there's no backend, the plan builds the full reporting flow on the clien
 
 ### Step 6: Check for nearby existing outages (FR-013)
 
-- Add `src/lib/geo.ts` with a `distanceMeters(a, b)` (haversine) helper.
+- Add `frontend/src/lib/geo.ts` with a `distanceMeters(a, b)` (haversine) helper.
 - When a pending location is set, look for **ongoing** outages within a configurable radius (e.g. `NEARBY_RADIUS_M = 1000`).
 - If any are found, show them first: "Is it this outage?" with a **"Yes, I'm affected too"** button (calls `confirmOutage`) and a **"No, report a new one"** button.
 - **Done when:** reporting near an existing ongoing outage offers a confirmation instead of creating a duplicate straight away.
 
 ### Step 7: Report form and validation (FR-012)
 
-- Add `src/reporting/ReportForm.tsx` with a location summary, an optional note, and Submit / Cancel buttons.
-- Add `src/reporting/validateReport.ts`, a pure function that returns field errors:
+- Add `frontend/src/reporting/ReportForm.tsx` with a location summary, an optional note, and Submit / Cancel buttons.
+- Add `frontend/src/reporting/validateReport.ts`, a pure function that returns field errors:
   - lat in [-90, 90], lng in [-180, 180], both finite numbers
   - note trimmed and at most ~280 characters
   - location is required
@@ -85,7 +85,7 @@ Because there's no backend, the plan builds the full reporting flow on the clien
 
 - Client side (first version): store recent submissions in `localStorage` (`{ lat, lng, at }`).
 - Block a new report, or a confirmation of the same outage, if the same browser submitted within `REPORT_COOLDOWN_MS` (e.g. 30 min) and within the nearby radius. Show a friendly message saying when they can report again.
-- Put the config values in one place, e.g. `src/reporting/config.ts`.
+- Put the config values in one place, e.g. `frontend/src/reporting/config.ts`.
 - Note: this is easy to get around. Real enforcement needs to happen on the server (Step 10).
 - **Done when:** a second report from the same spot within the cooldown is refused with a clear message.
 
@@ -97,7 +97,7 @@ Because there's no backend, the plan builds the full reporting flow on the clien
 
 ### Step 10: Real backend (later phase)
 
-- Choose a backend (e.g. a small Node/Express or serverless API with a database, or a hosted option such as Supabase or Firebase).
+- Backend lives in `backend/` in this repo: FastAPI + PostgreSQL/PostGIS (architecture decided separately).
 - Endpoints: `POST /reports`, `POST /outages/:id/confirmations`, `GET /outages?bbox=…`.
 - Do validation and rate-limiting on the server (by IP or device token, or by user once accounts exist, FR-019).
 - Replace the `reportService.ts` implementation with HTTP calls. The UI shouldn't need to change.
@@ -108,7 +108,7 @@ Because there's no backend, the plan builds the full reporting flow on the clien
 - Add Vitest (+ React Testing Library) to the project. There is currently no test setup.
 - Unit tests: `validateReport`, `distanceMeters`, nearby-outage lookup, cooldown logic.
 - Component tests: report mode flow, the confirm-existing-outage path, and the geolocation-denied fallback (mock `navigator.geolocation`).
-- Manual check: report on desktop and mobile widths, and run `npm run lint` and `npm run build`.
+- Manual check: report on desktop and mobile widths, and run `npm run lint` and `npm run build` in `frontend/`.
 
 ### Step 12: Update requirements
 
@@ -125,7 +125,7 @@ Because there's no backend, the plan builds the full reporting flow on the clien
 | Cooldown period | 15 min – 2 h | 30 min |
 | Free-text note | Allow / don't allow | Allow, 280 chars, show as plain text only |
 | When a community report expires | Fixed TTL / no confirmations for X hours | Decide alongside FR-025 |
-| Backend choice | Custom API / Supabase / Firebase | Defer until Steps 1–9 are done |
+| Backend design | FastAPI + Postgres/PostGIS (decided); details TBD | Design after Steps 1–9 |
 
 ## Out of scope for this spec
 
