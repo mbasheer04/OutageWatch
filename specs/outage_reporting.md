@@ -41,11 +41,13 @@ Because there's no backend, the plan builds the full reporting flow on the clien
 
 ### Step 3: Add a data-access layer
 
-- Add `frontend/src/outages/reportService.ts` with:
-  - `submitReport(input): Promise<Outage>`
-  - `confirmOutage(id): Promise<Outage>`
-- First version: an in-memory/`localStorage` implementation, so reports survive a page refresh during development.
-- Keep the function signatures async so a real HTTP API can replace them later (see Step 10).
+- Add `frontend/src/outages/reportService.ts` with a `ReportService` interface:
+  - `listOutages(): Promise<Outage[]>` → `GET /outages`
+  - `submitReport(input): Promise<Outage>` → `POST /reports`
+  - `confirmOutage(id): Promise<Outage>` → `POST /outages/{id}/confirmations`
+- First implementation: `localReportService.ts`. It treats the mock outages as official data and saves only the user's own reports and confirmations to `localStorage`, so they survive a refresh. It adds a fake 300 ms delay.
+- `useOutages` loads outages through `listOutages()` and exposes `isLoading` / `error`.
+- Keep the methods async so an HTTP implementation can replace it later (see Step 10).
 - **Done when:** the service can be called from the hook and returns the created or updated outage.
 
 ### Step 4: Add a "Report a power cut" entry point (FR-010)
