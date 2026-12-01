@@ -78,7 +78,15 @@ Because there's no backend, the plan builds the full reporting flow on the clien
 
 - Add `frontend/src/lib/geo.ts` with a `distanceMeters(a, b)` (haversine) helper.
 - When a pending location is set, look for **ongoing** outages within a configurable radius (e.g. `NEARBY_RADIUS_M = 1000`).
-- If any are found, show them first: "Is it this outage?" with a **"Yes, I'm Affected Too"** button (calls `confirmOutage`) and a **"No, Report a New One"** button.
+- If any are found, show them first: "Is It This Outage?" with a **"Yes, I'm Affected Too"** button (calls `confirmOutage`) and a **"No, Report a New One"** button.
+- Implementation notes:
+  - A **Continue** button on the location step runs the check (`findNearbyOutages`). The radius and the maximum number of candidates (3) live in `reporting/config.ts`.
+  - The flow now goes `choosingLocation → nearbyOutages → done` when confirming, or `→ details` for a new report. `details` is a placeholder until Step 7.
+  - Back returns to the location step and keeps the pin. After Continue, the pin is locked.
+  - The map zooms to fit the pin and the candidate outages.
+  - The panel is split into one component per step under `reporting/steps/`.
+  - If the user closes the panel while a confirmation is in flight, the map still updates, because the confirmation was recorded.
+- **Backend:** the nearby lookup should become a PostGIS query (`ST_DWithin` on a geography column). Whether it's a separate `GET /outages/nearby` call or part of `POST /reports` is an API design decision.
 - **Done when:** reporting near an existing ongoing outage offers a confirmation instead of creating a duplicate straight away.
 
 ### Step 7: Report form and validation (FR-012)

@@ -85,9 +85,64 @@
     background: #f2f2f2;
   }
   &:disabled {
-    cursor: progress;
-    opacity: 0.7;
+    cursor: not-allowed;
+    opacity: 0.6;
   }
+}
+
+.report-panel__button--primary {
+  border-color: #c0392b;
+  background: #c0392b;
+  color: #fff;
+  font-weight: 600;
+
+  &:hover:not(:disabled) {
+    background: #a93226;
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.report-panel__actions--end {
+  justify-content: flex-end;
+}
+
+/* Steps that stack content vertically (nearby outages, details, done). */
+.report-panel__column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(440px, 100%);
+}
+
+.report-panel__heading {
+  margin: 0;
+  font-size: 1.05em;
+}
+
+.nearby-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nearby-list__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid #eee;
+
+  &:last-child {
+    border-bottom: 1px solid #eee;
+  }
+}
+
+.nearby-list__name {
+  font-weight: 600;
 }
 
 /* Pending report pin: a teardrop made from a rotated square. */
@@ -106,6 +161,10 @@
   background: #c0392b;
   transform: rotate(-45deg);
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
+}
+
+/* Leaflet adds this class only while the marker can be dragged. */
+.pending-pin.leaflet-marker-draggable .pending-pin__shape {
   cursor: grab;
 }
 

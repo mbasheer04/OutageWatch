@@ -1,0 +1,12 @@
+/**
+ * Tunable values for the reporting flow, kept in one place.
+ *
+ * BACKEND: once the server does the nearby lookup, the radius should live
+ * server-side, so the client and the dedup rules can't disagree.
+ */
+
+/** How close an ongoing outage must be to be offered as "is it this one?". */
+export const NEARBY_RADIUS_M = 1000
+
+/** Most nearby outages to offer at once (nearest first). */
+export const MAX_NEARBY_CANDIDATES = 3

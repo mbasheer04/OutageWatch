@@ -15,10 +15,11 @@ const PIN_ICON = divIcon({
 
 type PendingReportMarkerProps = {
   location: PendingLocation
+  draggable: boolean
   onMove: (location: PendingLocation) => void
 }
 
-export function PendingReportMarker({ location, onMove }: PendingReportMarkerProps) {
+export function PendingReportMarker({ location, draggable, onMove }: PendingReportMarkerProps) {
   const eventHandlers = useMemo<LeafletEventHandlerFnMap>(
     () => ({
       dragend(event) {
@@ -44,9 +45,9 @@ export function PendingReportMarker({ location, onMove }: PendingReportMarkerPro
       <Marker
         position={[location.lat, location.lng]}
         icon={PIN_ICON}
-        draggable
+        draggable={draggable}
         autoPan
-        title="Report Location (Drag to Adjust)"
+        title="Report Location"
         eventHandlers={eventHandlers}
       />
     </>

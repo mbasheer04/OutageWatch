@@ -1,5 +1,7 @@
+import { latLngBounds } from 'leaflet'
 import { useEffect } from 'react'
 import { useMap, useMapEvents } from 'react-leaflet'
+import type { NearbyOutage } from './findNearbyOutages'
 import { PendingReportMarker } from './PendingReportMarker'
 import type { PendingLocation } from './useReportFlow'
 
@@ -7,29 +9,37 @@ import type { PendingLocation } from './useReportFlow'
 const DEVICE_LOCATION_ZOOM = 15
 
 type ReportModeLayerProps = {
-  active: boolean
   location: PendingLocation | null
+  /** True while the user may still place or move the pin. */
+  editable: boolean
+  /** Nearby outages being offered; the map frames them with the pin. */
+  candidates: NearbyOutage[]
   onLocationChange: (location: PendingLocation) => void
 }
 
 /**
  * Map-side behaviour of report mode. Must be rendered inside <MapContainer>.
  */
-export function ReportModeLayer({ active, location, onLocationChange }: ReportModeLayerProps) {
+export function ReportModeLayer({
+  location,
+  editable,
+  candidates,
+  onLocationChange,
+}: ReportModeLayerProps) {
   const map = useMap()
 
-  // MapContainer only reads `className` on mount, so toggle the class on
-  // Leaflet's container directly.
+  // Crosshair cursor while picking. MapContainer only reads `className` on
+  // mount, so toggle the class on Leaflet's container directly.
   useEffect(() => {
     const container = map.getContainer()
-    container.classList.toggle('map--reporting', active)
+    container.classList.toggle('map--reporting', editable)
     return () => container.classList.remove('map--reporting')
-  }, [map, active])
+  }, [map, editable])
 
   // Tapping the map picks (or moves) the report location.
   useMapEvents({
     click(event) {
-      if (active) {
+      if (editable) {
         onLocationChange({ lat: event.latlng.lat, lng: event.latlng.lng, method: 'map' })
       }
     },
@@ -43,8 +53,23 @@ export function ReportModeLayer({ active, location, onLocationChange }: ReportMo
     }
   }, [map, location])
 
-  if (!active || location == null) {
+  // Show the pin and the nearby outages together, so the user can see which
+  // ones they're being asked about.
+  useEffect(() => {
+    if (location == null || candidates.length === 0) {
+      return
+    }
+    const bounds = latLngBounds([
+      [location.lat, location.lng],
+      ...candidates.map(({ outage }): [number, number] => [outage.lat, outage.lng]),
+    ])
+    map.flyToBounds(bounds, { padding: [80, 80], maxZoom: 16 })
+  }, [map, location, candidates])
+
+  if (location == null) {
     return null
   }
-  return <PendingReportMarker location={location} onMove={onLocationChange} />
+  return (
+    <PendingReportMarker location={location} draggable={editable} onMove={onLocationChange} />
+  )
 }
