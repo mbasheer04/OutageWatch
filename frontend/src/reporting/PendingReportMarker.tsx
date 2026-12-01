@@ -46,7 +46,7 @@ export function PendingReportMarker({ location, onMove }: PendingReportMarkerPro
         icon={PIN_ICON}
         draggable
         autoPan
-        title="Report location (drag to adjust)"
+        title="Report Location (Drag to Adjust)"
         eventHandlers={eventHandlers}
       />
     </>

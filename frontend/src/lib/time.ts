@@ -4,7 +4,7 @@ export function formatDateTime(iso: string): string {
 
 export function formatOptionalDateTime(iso: string | null): string {
   if (iso == null) {
-    return 'Not available'
+    return 'Not Available'
   }
   return formatDateTime(iso)
 }

@@ -50,7 +50,7 @@ Because there's no backend, the plan builds the full reporting flow on the clien
 - Keep the methods async so an HTTP implementation can replace it later (see Step 10).
 - **Done when:** the service can be called from the hook and returns the created or updated outage.
 
-### Step 4: Add a "Report a power cut" entry point (FR-010)
+### Step 4: Add a "Report a Power Cut" entry point (FR-010)
 
 - Add a floating button over the map, e.g. `frontend/src/reporting/ReportButton.tsx`.
 - Clicking it enters **report mode**: the map cursor changes, and a small panel tells the user "Tap the map where the power is out, or use your location".
@@ -61,7 +61,7 @@ Because there's no backend, the plan builds the full reporting flow on the clien
 ### Step 5: Choose a location (FR-011)
 
 - **Map pick:** in report mode, use react-leaflet's `useMapEvents({ click })` to capture the clicked point and show a draggable "pending report" marker.
-- **Device location:** a "Use my location" button calls `navigator.geolocation.getCurrentPosition`. Handle:
+- **Device location:** a "Use My Location" button calls `navigator.geolocation.getCurrentPosition`. Handle:
   - permission denied → explain and fall back to map pick
   - timeout or unavailable → same fallback
   - success → centre the map there and place the pending marker
@@ -78,7 +78,7 @@ Because there's no backend, the plan builds the full reporting flow on the clien
 
 - Add `frontend/src/lib/geo.ts` with a `distanceMeters(a, b)` (haversine) helper.
 - When a pending location is set, look for **ongoing** outages within a configurable radius (e.g. `NEARBY_RADIUS_M = 1000`).
-- If any are found, show them first: "Is it this outage?" with a **"Yes, I'm affected too"** button (calls `confirmOutage`) and a **"No, report a new one"** button.
+- If any are found, show them first: "Is it this outage?" with a **"Yes, I'm Affected Too"** button (calls `confirmOutage`) and a **"No, Report a New One"** button.
 - **Done when:** reporting near an existing ongoing outage offers a confirmation instead of creating a duplicate straight away.
 
 ### Step 7: Report form and validation (FR-012)
@@ -101,7 +101,7 @@ Because there's no backend, the plan builds the full reporting flow on the clien
 
 ### Step 9: Show community reports differently (FR-005 / FR-017)
 
-- In `OutageMarker.tsx`, style community outages differently from official ones (e.g. dashed outline or a different shape), and add "Community report · N people affected" to the popup.
+- In `OutageMarker.tsx`, style community outages differently from official ones (e.g. dashed outline or a different shape), and add "Community Report · N People Affected" to the popup.
 - Add a small map legend explaining the colours and styles.
 - **Done when:** users can tell official and community outages apart at a glance and in the popup.
 

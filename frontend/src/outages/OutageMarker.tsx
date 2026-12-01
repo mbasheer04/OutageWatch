@@ -7,6 +7,11 @@ const STATUS_COLOR: Record<Outage['status'], string> = {
   restored: '#27ae60',
 }
 
+const STATUS_LABEL: Record<Outage['status'], string> = {
+  ongoing: 'Ongoing',
+  restored: 'Restored',
+}
+
 type OutageMarkerProps = {
   outage: Outage
 }
@@ -24,11 +29,11 @@ export function OutageMarker({ outage }: OutageMarkerProps) {
     >
       <Popup>
         <strong>{outage.areaLabel}</strong>
-        <div>Status: {outage.status}</div>
+        <div>Status: {STATUS_LABEL[outage.status]}</div>
         <div>Started: {formatDateTime(outage.startedAt)}</div>
         {outage.status === 'ongoing' ? (
           <div>
-            Estimated restore: {formatOptionalDateTime(outage.estimatedRestoreAt)}
+            Estimated Restore: {formatOptionalDateTime(outage.estimatedRestoreAt)}
           </div>
         ) : (
           <div>Restored: {formatDateTime(outage.restoredAt)}</div>

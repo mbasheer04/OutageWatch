@@ -31,7 +31,7 @@ export function ReportPanel({ location, onLocationChange, onCancel }: ReportPane
   const isLocating = deviceLocation.status === 'locating'
 
   return (
-    <div className="report-panel" role="dialog" aria-label="Report a power cut">
+    <div className="report-panel" role="dialog" aria-label="Report a Power Cut">
       <div className="report-panel__body">
         <p className="report-panel__text">
           {location == null
@@ -57,9 +57,9 @@ export function ReportPanel({ location, onLocationChange, onCancel }: ReportPane
           onClick={deviceLocation.locate}
           disabled={isLocating}
         >
-          {isLocating ? 'Locating…' : 'Use my location'}
+          {isLocating ? 'Locating…' : 'Use My Location'}
         </button>
-        {/* Step 6: "Continue" goes here once a location is chosen. */}
+        {/* Step 6: "Continue" button goes here once a location is chosen. */}
         <button type="button" className="report-panel__button" onClick={onCancel}>
           Cancel
         </button>

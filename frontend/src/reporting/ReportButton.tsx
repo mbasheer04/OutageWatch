@@ -7,7 +7,7 @@ type ReportButtonProps = {
 export function ReportButton({ onClick }: ReportButtonProps) {
   return (
     <button type="button" className="report-button" onClick={onClick}>
-      Report a power cut
+      Report a Power Cut
     </button>
   )
 }
