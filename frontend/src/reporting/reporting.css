@@ -32,8 +32,10 @@
 .report-panel {
   top: 16px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px 12px;
+  width: max-content;
   max-width: calc(100% - 32px);
   box-sizing: border-box;
   padding: 10px 12px 10px 16px;
@@ -42,12 +44,36 @@
   color: #222;
 }
 
-.report-panel__text {
+.report-panel__body {
+  flex: 1 1 240px;
+}
+
+.report-panel__text,
+.report-panel__detail,
+.report-panel__error {
   margin: 0;
 }
 
-.report-panel__cancel {
+.report-panel__detail {
+  margin-top: 2px;
+  color: #666;
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-panel__error {
+  margin-top: 4px;
+  color: #b03a2e;
+  font-size: 0.9em;
+}
+
+.report-panel__actions {
+  display: flex;
+  gap: 8px;
   flex-shrink: 0;
+}
+
+.report-panel__button {
   padding: 6px 12px;
   border: 1px solid #ccc;
   border-radius: 6px;
@@ -55,9 +81,32 @@
   font: inherit;
   cursor: pointer;
 
-  &:hover {
+  &:hover:not(:disabled) {
     background: #f2f2f2;
   }
+  &:disabled {
+    cursor: progress;
+    opacity: 0.7;
+  }
+}
+
+/* Pending report pin: a teardrop made from a rotated square. */
+.pending-pin {
+  background: none;
+  border: none;
+}
+
+.pending-pin__shape {
+  display: block;
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  border: 3px solid #fff;
+  border-radius: 50% 50% 50% 0;
+  background: #c0392b;
+  transform: rotate(-45deg);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
+  cursor: grab;
 }
 
 /* Crosshair cursor over the map while choosing a location.

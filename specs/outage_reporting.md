@@ -65,6 +65,13 @@ Because there's no backend, the plan builds the full reporting flow on the clien
   - permission denied → explain and fall back to map pick
   - timeout or unavailable → same fallback
   - success → centre the map there and place the pending marker
+- Implementation notes:
+  - The flow state's `choosingLocation` step holds `location: PendingLocation | null` (`lat`, `lng`, `method`, optional `accuracyM`).
+  - Device locations show an accuracy circle. Dragging the pin turns the location into a map pick and drops the accuracy radius.
+  - The pin is a CSS `divIcon`, because Leaflet's default marker image doesn't load under Vite without extra setup.
+  - `OutageMap` takes `children`, so App can put report layers inside the map without the map knowing about reporting.
+  - A slow device-location result that arrives after Cancel is ignored.
+  - Geolocation only works on HTTPS or localhost, so the deployed app must use HTTPS.
 - **Done when:** both methods produce a pending location the user can adjust before submitting.
 
 ### Step 6: Check for nearby existing outages (FR-013)

@@ -1,17 +1,21 @@
 import { useEffect } from 'react'
-import { useMap } from 'react-leaflet'
+import { useMap, useMapEvents } from 'react-leaflet'
+import { PendingReportMarker } from './PendingReportMarker'
+import type { PendingLocation } from './useReportFlow'
+
+/** How far to zoom in when jumping to the device's location. */
+const DEVICE_LOCATION_ZOOM = 15
 
 type ReportModeLayerProps = {
   active: boolean
+  location: PendingLocation | null
+  onLocationChange: (location: PendingLocation) => void
 }
 
 /**
  * Map-side behaviour of report mode. Must be rendered inside <MapContainer>.
- *
- * For now it only switches the cursor. Step 5 adds map-click handling here
- * (useMapEvents) to pick the report location.
  */
-export function ReportModeLayer({ active }: ReportModeLayerProps) {
+export function ReportModeLayer({ active, location, onLocationChange }: ReportModeLayerProps) {
   const map = useMap()
 
   // MapContainer only reads `className` on mount, so toggle the class on
@@ -22,5 +26,25 @@ export function ReportModeLayer({ active }: ReportModeLayerProps) {
     return () => container.classList.remove('map--reporting')
   }, [map, active])
 
-  return null
+  // Tapping the map picks (or moves) the report location.
+  useMapEvents({
+    click(event) {
+      if (active) {
+        onLocationChange({ lat: event.latlng.lat, lng: event.latlng.lng, method: 'map' })
+      }
+    },
+  })
+
+  // Jump to a new device location. Map picks stay where they are, since the
+  // user is already looking at that spot.
+  useEffect(() => {
+    if (location?.method === 'device') {
+      map.flyTo([location.lat, location.lng], Math.max(map.getZoom(), DEVICE_LOCATION_ZOOM))
+    }
+  }, [map, location])
+
+  if (!active || location == null) {
+    return null
+  }
+  return <PendingReportMarker location={location} onMove={onLocationChange} />
 }
