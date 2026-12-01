@@ -54,7 +54,8 @@ Because there's no backend, the plan builds the full reporting flow on the clien
 
 - Add a floating button over the map, e.g. `frontend/src/reporting/ReportButton.tsx`.
 - Clicking it enters **report mode**: the map cursor changes, and a small panel tells the user "Tap the map where the power is out, or use your location".
-- Add a cancel action to leave report mode.
+- Add a cancel action to leave report mode (Cancel button or Escape).
+- Implementation: `useReportFlow` holds the flow state as a union type (`idle` | `choosingLocation`, extended in later steps). `ReportPanel` replaces the button while reporting. `ReportModeLayer` (inside `<MapContainer>`) switches the cursor by toggling a class on Leaflet's container, because `MapContainer` ignores `className` changes after mount.
 - **Done when:** the user can enter and leave report mode.
 
 ### Step 5: Choose a location (FR-011)
