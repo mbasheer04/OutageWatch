@@ -1,10 +1,6 @@
 import { formatDistance } from '../../lib/geo'
+import { SOURCE_LABEL } from '../../outages/markerStyle'
 import type { NearbyOutage } from '../findNearbyOutages'
-
-const SOURCE_LABEL = {
-  official: 'Official',
-  community: 'Community',
-} as const
 
 type NearbyOutagesStepProps = {
   candidates: NearbyOutage[]

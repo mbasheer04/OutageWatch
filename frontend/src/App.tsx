@@ -1,4 +1,5 @@
 import { Zap } from 'lucide-react'
+import { MapLegend } from './map/MapLegend'
 import { OutageMap } from './map/OutageMap'
 import { useOutages } from './outages/useOutages'
 import { ReportLauncher } from './reporting/ReportLauncher'
@@ -34,6 +35,7 @@ function App() {
             onLocationChange={reportFlow.setLocation}
           />
         </OutageMap>
+        <MapLegend />
         {reportFlow.isReporting ? (
           <ReportPanel flow={reportFlow} />
         ) : (

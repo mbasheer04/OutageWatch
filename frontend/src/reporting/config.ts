@@ -18,4 +18,4 @@ export const MAX_NOTE_LENGTH = 280
  * How long before the same browser can report or confirm again near the
  * same spot (within NEARBY_RADIUS_M).
  */
-export const REPORT_COOLDOWN_MS = 30 * 60 * 1000
+export const REPORT_COOLDOWN_MS = 10 * 60 * 1000

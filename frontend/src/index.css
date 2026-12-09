@@ -102,3 +102,91 @@ button {
 .leaflet-container {
   font-family: var(--font-sans);
 }
+
+/* ---------- Outage popup ---------- */
+
+.outage-popup {
+  min-width: 220px;
+  font-size: 0.8125rem;
+}
+
+.outage-popup__title {
+  display: block;
+  font-size: 0.9375rem;
+}
+
+.outage-popup__source {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.outage-popup__source--official {
+  background: #e0e7ff;
+  color: #3730a3;
+}
+
+.outage-popup__source--community {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.outage-popup__details {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  margin: 8px 0 0;
+
+  & dt {
+    color: var(--text-muted);
+  }
+  & dd {
+    margin: 0;
+  }
+}
+
+.outage-popup__note {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+/* ---------- Map legend (bottom-left; the report button is bottom-right) ---------- */
+
+.map-legend {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 1000;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.92);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+  font-size: 0.8125rem;
+}
+
+.map-legend__list {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+.map-legend__dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin: 0 6px;
+  border-radius: 50%;
+}
