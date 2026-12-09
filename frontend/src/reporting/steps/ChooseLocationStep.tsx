@@ -1,9 +1,12 @@
-import { useCallback } from 'react'
+import { LocateFixed, MapPin } from 'lucide-react'
+import { useCallback, useEffect, useRef } from 'react'
 import type { DeviceLocation } from '../../lib/geolocation'
+import type { ReportLocationMethod } from '../../outages/types'
 import { useDeviceLocation } from '../useDeviceLocation'
 import type { PendingLocation } from '../useReportFlow'
 
 type ChooseLocationStepProps = {
+  mode: ReportLocationMethod
   location: PendingLocation | null
   onLocationChange: (location: PendingLocation) => void
   onContinue: () => void
@@ -11,6 +14,7 @@ type ChooseLocationStepProps = {
 }
 
 export function ChooseLocationStep({
+  mode,
   location,
   onLocationChange,
   onContinue,
@@ -24,13 +28,44 @@ export function ChooseLocationStep({
   const deviceLocation = useDeviceLocation(handleLocated)
   const isLocating = deviceLocation.status === 'locating'
 
+  // "Use Current Location": ask for the device location as soon as the step
+  // opens. The ref stops StrictMode's double effect run from asking twice.
+  const requested = useRef(false)
+  const { locate } = deviceLocation
+  useEffect(() => {
+    if (mode === 'device' && !requested.current) {
+      requested.current = true
+      void locate()
+    }
+  }, [mode, locate])
+
+  let message: string
+  if (isLocating) {
+    message = 'Finding your location…'
+  } else if (deviceLocation.error != null) {
+    message = 'Tap the map to choose the spot instead.'
+  } else if (location == null) {
+    message = 'Tap the map where the power is out.'
+  } else {
+    message = 'Drag the pin to adjust, or tap somewhere else.'
+  }
+
+  const Icon = mode === 'device' && deviceLocation.error == null ? LocateFixed : MapPin
+
   return (
-    <>
+    <div className="report-panel__row">
+      <Icon
+        className={`report-panel__lead-icon${isLocating ? ' report-panel__lead-icon--pulse' : ''}`}
+        aria-hidden
+      />
       <div className="report-panel__body">
-        <p className="report-panel__text">
-          {location == null
-            ? 'Tap the map where the power is out, or use your location.'
-            : 'Drag the pin to adjust, or tap somewhere else on the map.'}
+        {deviceLocation.error != null && (
+          <p className="report-panel__error" role="alert">
+            {deviceLocation.error}
+          </p>
+        )}
+        <p className="report-panel__text" aria-live="polite">
+          {message}
         </p>
         {location != null && (
           <p className="report-panel__detail">
@@ -38,21 +73,8 @@ export function ChooseLocationStep({
             {location.accuracyM != null && ` (±${Math.round(location.accuracyM)} m)`}
           </p>
         )}
-        {deviceLocation.error != null && (
-          <p className="report-panel__error" role="alert">
-            {deviceLocation.error} You can tap the map instead.
-          </p>
-        )}
       </div>
       <div className="report-panel__actions">
-        <button
-          type="button"
-          className="report-panel__button"
-          onClick={deviceLocation.locate}
-          disabled={isLocating}
-        >
-          {isLocating ? 'Locating…' : 'Use My Location'}
-        </button>
         <button type="button" className="report-panel__button" onClick={onCancel}>
           Cancel
         </button>
@@ -65,6 +87,6 @@ export function ChooseLocationStep({
           Continue
         </button>
       </div>
-    </>
+    </div>
   )
 }

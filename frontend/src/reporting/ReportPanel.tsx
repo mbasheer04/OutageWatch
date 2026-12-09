@@ -32,6 +32,7 @@ export function ReportPanel({ flow }: ReportPanelProps) {
     case 'choosingLocation':
       content = (
         <ChooseLocationStep
+          mode={state.mode}
           location={state.location}
           onLocationChange={flow.setLocation}
           onContinue={flow.continueFromLocation}
@@ -52,10 +53,20 @@ export function ReportPanel({ flow }: ReportPanelProps) {
       )
       break
     case 'details':
-      content = <ReportDetailsStep onBack={flow.backToLocation} onCancel={cancel} />
+      content = (
+        <ReportDetailsStep
+          location={state.location}
+          submitting={state.submitting}
+          error={state.error}
+          onSubmit={flow.submitReport}
+          onBack={flow.backToLocation}
+        />
+      )
       break
     case 'done':
-      content = <ReportDoneStep outage={state.outage} onClose={cancel} />
+      content = (
+        <ReportDoneStep outage={state.outage} result={state.result} onClose={cancel} />
+      )
       break
   }
 

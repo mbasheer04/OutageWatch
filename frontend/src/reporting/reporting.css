@@ -1,51 +1,158 @@
 /* Overlays sit above Leaflet's panes and controls (z-index up to 1000). */
 
-.report-button,
+/* ---------- Launcher: lightning button + drop-up menu ---------- */
+
+.report-launcher {
+  position: absolute;
+  right: 20px;
+  bottom: 24px;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.report-fab {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--bolt);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    background 0.15s ease;
+
+  &:hover {
+    background: var(--accent-hover);
+    transform: scale(1.05);
+  }
+  &:focus-visible {
+    outline: 3px solid var(--bolt);
+    outline-offset: 3px;
+  }
+  &[aria-expanded='true'] {
+    transform: scale(0.95);
+  }
+}
+
+.report-fab__icon {
+  width: 28px;
+  height: 28px;
+}
+
+.report-menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  transform-origin: bottom right;
+  animation: report-menu-in 0.15s ease-out;
+}
+
+@keyframes report-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+
+.report-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: #f3f4f6;
+    outline: none;
+  }
+}
+
+.report-menu__icon {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  color: var(--text-muted);
+}
+
+/* ---------- Panel shown while reporting ---------- */
+
 .report-panel {
   position: absolute;
+  top: 16px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 1100;
-  font: inherit;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
-}
-
-.report-button {
-  bottom: 24px;
-  padding: 12px 20px;
-  border: none;
-  border-radius: 999px;
-  background: #c0392b;
-  color: #fff;
-  font-weight: 600;
-  cursor: pointer;
-
-  &:hover {
-    background: #a93226;
-  }
-  &:focus-visible {
-    outline: 3px solid #fff;
-    outline-offset: 2px;
-  }
-}
-
-.report-panel {
-  top: 16px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
   width: max-content;
   max-width: calc(100% - 32px);
   box-sizing: border-box;
-  padding: 10px 12px 10px 16px;
-  border-radius: 8px;
-  background: #fff;
-  color: #222;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: 0.9375rem;
+}
+
+/* Single-line layout (choosing a location). Wraps on narrow screens. */
+.report-panel__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+
+/* Stacked layout (nearby outages, details, done). */
+.report-panel__column {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(440px, 100%);
+}
+
+.report-panel__lead-icon {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  color: var(--text-muted);
+}
+
+.report-panel__lead-icon--pulse {
+  animation: report-pulse 1s ease-in-out infinite;
+}
+
+@keyframes report-pulse {
+  50% {
+    opacity: 0.3;
+  }
 }
 
 .report-panel__body {
-  flex: 1 1 240px;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.report-panel__heading {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
 }
 
 .report-panel__text,
@@ -56,15 +163,14 @@
 
 .report-panel__detail {
   margin-top: 2px;
-  color: #666;
-  font-size: 0.85em;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }
 
 .report-panel__error {
-  margin-top: 4px;
-  color: #b03a2e;
-  font-size: 0.9em;
+  color: var(--danger);
+  font-weight: 500;
 }
 
 .report-panel__actions {
@@ -73,54 +179,98 @@
   flex-shrink: 0;
 }
 
-.report-panel__button {
-  padding: 6px 12px;
-  border: 1px solid #ccc;
-  border-radius: 6px;
-  background: #fff;
-  font: inherit;
-  cursor: pointer;
-
-  &:hover:not(:disabled) {
-    background: #f2f2f2;
-  }
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.6;
-  }
-}
-
-.report-panel__button--primary {
-  border-color: #c0392b;
-  background: #c0392b;
-  color: #fff;
-  font-weight: 600;
-
-  &:hover:not(:disabled) {
-    background: #a93226;
-  }
-  &:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-}
-
 .report-panel__actions--end {
   justify-content: flex-end;
 }
 
-/* Steps that stack content vertically (nearby outages, details, done). */
-.report-panel__column {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: min(440px, 100%);
+.report-panel__button {
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: #f3f4f6;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
 }
 
-.report-panel__heading {
-  margin: 0;
-  font-size: 1.05em;
+.report-panel__button--primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+
+  &:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
 }
+
+/* ---------- New report form ---------- */
+
+.report-form__location {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f9fafb;
+}
+
+.report-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.report-form__label {
+  font-weight: 600;
+}
+
+.report-form__optional {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.report-form__textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font: inherit;
+  resize: vertical;
+
+  &:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  &[aria-invalid='true'] {
+    border-color: var(--danger);
+  }
+}
+
+.report-form__help {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  text-align: right;
+}
+
+.report-form__help--error {
+  color: var(--danger);
+}
+
+/* ---------- Nearby outages list ---------- */
 
 .nearby-list {
   margin: 0;
@@ -133,11 +283,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 8px 0;
-  border-top: 1px solid #eee;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
 
   &:last-child {
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid var(--border);
   }
 }
 
@@ -145,7 +295,8 @@
   font-weight: 600;
 }
 
-/* Pending report pin: a teardrop made from a rotated square. */
+/* ---------- Pending report pin (a teardrop made from a rotated square) ---------- */
+
 .pending-pin {
   background: none;
   border: none;
@@ -158,7 +309,7 @@
   box-sizing: border-box;
   border: 3px solid #fff;
   border-radius: 50% 50% 50% 0;
-  background: #c0392b;
+  background: var(--accent);
   transform: rotate(-45deg);
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
 }

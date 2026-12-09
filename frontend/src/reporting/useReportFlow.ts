@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { reportService } from '../outages/reportService'
 import type { Outage, ReportLocationMethod } from '../outages/types'
 import { findNearbyOutages, type NearbyOutage } from './findNearbyOutages'
+import { hasErrors, normaliseNote, validateReport } from './validateReport'
 
 /** The location the user has picked but not yet submitted. */
 export type PendingLocation = {
@@ -18,11 +19,16 @@ export type PendingLocation = {
  *   idle -> choosingLocation -> nearbyOutages -> done   (confirmed an existing outage)
  *                            \        |
  *                             \       v
- *                              -> details               (new report; form is Step 7)
+ *                              -> details -> done       (submitted a new report)
  */
 export type ReportFlowState =
   | { step: 'idle' }
-  | { step: 'choosingLocation'; location: PendingLocation | null }
+  | {
+      step: 'choosingLocation'
+      /** How the user chose to pick the spot: device location or tapping the map. */
+      mode: ReportLocationMethod
+      location: PendingLocation | null
+    }
   | {
       step: 'nearbyOutages'
       location: PendingLocation
@@ -31,8 +37,14 @@ export type ReportFlowState =
       confirmingId: string | null
       error: string | null
     }
-  | { step: 'details'; location: PendingLocation }
-  | { step: 'done'; outage: Outage }
+  | {
+      step: 'details'
+      location: PendingLocation
+      /** True while the report is being sent. */
+      submitting: boolean
+      error: string | null
+    }
+  | { step: 'done'; outage: Outage; result: 'confirmed' | 'reported' }
 
 /** The pending location for the steps that have one. */
 export function pendingLocationOf(state: ReportFlowState): PendingLocation | null {
@@ -48,15 +60,22 @@ export function pendingLocationOf(state: ReportFlowState): PendingLocation | nul
 
 type UseReportFlowOptions = {
   outages: Outage[]
+  /** Called with the server's copy of a newly reported outage. */
+  onOutageCreated: (outage: Outage) => void
   /** Called with the server's copy of an outage after it changes. */
   onOutageUpdated: (outage: Outage) => void
 }
 
-export function useReportFlow({ outages, onOutageUpdated }: UseReportFlowOptions) {
+export function useReportFlow({
+  outages,
+  onOutageCreated,
+  onOutageUpdated,
+}: UseReportFlowOptions) {
   const [state, setState] = useState<ReportFlowState>({ step: 'idle' })
 
   const start = useCallback(
-    () => setState({ step: 'choosingLocation', location: null }),
+    (mode: ReportLocationMethod) =>
+      setState({ step: 'choosingLocation', mode, location: null }),
     [],
   )
   const cancel = useCallback(() => setState({ step: 'idle' }), [])
@@ -86,15 +105,20 @@ export function useReportFlow({ outages, onOutageUpdated }: UseReportFlowOptions
             confirmingId: null,
             error: null,
           }
-        : { step: 'details', location: state.location },
+        : { step: 'details', location: state.location, submitting: false, error: null },
     )
   }, [state, outages])
 
-  /** Goes back to adjusting the location, keeping the current pin. */
+  /**
+   * Goes back to adjusting the location, keeping the current pin. Uses map
+   * mode so the device isn't asked for its location again.
+   */
   const backToLocation = useCallback(() => {
     setState((current) => {
       const location = pendingLocationOf(current)
-      return location == null ? current : { step: 'choosingLocation', location }
+      return location == null
+        ? current
+        : { step: 'choosingLocation', mode: 'map', location }
     })
   }, [])
 
@@ -102,7 +126,7 @@ export function useReportFlow({ outages, onOutageUpdated }: UseReportFlowOptions
   const reportNew = useCallback(() => {
     setState((current) =>
       current.step === 'nearbyOutages'
-        ? { step: 'details', location: current.location }
+        ? { step: 'details', location: current.location, submitting: false, error: null }
         : current,
     )
   }, [])
@@ -122,7 +146,7 @@ export function useReportFlow({ outages, onOutageUpdated }: UseReportFlowOptions
         onOutageUpdated(updated)
         setState((current) =>
           current.step === 'nearbyOutages' && current.confirmingId === id
-            ? { step: 'done', outage: updated }
+            ? { step: 'done', outage: updated, result: 'confirmed' }
             : current,
         )
       } catch (err) {
@@ -138,6 +162,46 @@ export function useReportFlow({ outages, onOutageUpdated }: UseReportFlowOptions
     [onOutageUpdated],
   )
 
+  /** Sends a new report from the details step. */
+  const submitReport = useCallback(
+    async (note: string) => {
+      if (state.step !== 'details' || state.submitting) {
+        return
+      }
+      const { location } = state
+      const input = {
+        lat: location.lat,
+        lng: location.lng,
+        locationMethod: location.method,
+        note: normaliseNote(note),
+      }
+      // The form validates as you type; this is a last check before sending.
+      if (hasErrors(validateReport(input))) {
+        return
+      }
+
+      setState({ ...state, submitting: true, error: null })
+      try {
+        const created = await reportService.submitReport(input)
+        // Add it to the map even if the user closed the panel meanwhile.
+        onOutageCreated(created)
+        setState((current) =>
+          current.step === 'details' && current.submitting
+            ? { step: 'done', outage: created, result: 'reported' }
+            : current,
+        )
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Couldn't send your report."
+        setState((current) =>
+          current.step === 'details' && current.submitting
+            ? { ...current, submitting: false, error: message }
+            : current,
+        )
+      }
+    },
+    [state, onOutageCreated],
+  )
+
   return {
     state,
     isReporting: state.step !== 'idle',
@@ -148,5 +212,6 @@ export function useReportFlow({ outages, onOutageUpdated }: UseReportFlowOptions
     backToLocation,
     reportNew,
     confirmExisting,
+    submitReport,
   }
 }

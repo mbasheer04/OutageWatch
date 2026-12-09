@@ -1,26 +1,104 @@
-html,
-body,
-#root,
-.map {
-  height: 100%;
-  margin: 0;
+:root {
+  --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --text: #111827;
+  --text-muted: #6b7280;
+  --surface: #fff;
+  --page-bg: #f3f4f6;
+  --border: #e5e7eb;
+  /* Dark buttons with a yellow bolt: the app's accent. */
+  --accent: #111827;
+  --accent-hover: #1f2937;
+  --bolt: #facc15;
+  --danger: #b91c1c;
+  --shadow: 0 4px 16px rgb(0 0 0 / 0.16);
+
+  font-family: var(--font-sans);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 html,
 body {
   height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--page-bg);
 }
 
 #root {
   height: 100dvh;
 }
 
+/* Header on top, padded map filling the rest. */
 .app {
-  position: relative;
+  --gap: 16px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   height: 100%;
+  box-sizing: border-box;
+  padding: 12px var(--gap) var(--gap);
+
+  @media (max-width: 600px) {
+    --gap: 8px;
+  }
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.app-header__logo {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--bolt);
+
+  & svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.app-header__title {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* The map and its floating overlays. Overlays are positioned against this. */
+.map-area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 2px 8px rgb(0 0 0 / 0.06);
 }
 
 .map {
   height: 100%;
   width: 100%;
+}
+
+/* Buttons don't inherit the page font by default. */
+button {
+  font: inherit;
+}
+
+/* Leaflet sets its own font (Helvetica) on the map and its popups. */
+.leaflet-container {
+  font-family: var(--font-sans);
 }

@@ -10,3 +10,6 @@ export const NEARBY_RADIUS_M = 1000
 
 /** Most nearby outages to offer at once (nearest first). */
 export const MAX_NEARBY_CANDIDATES = 3
+
+/** Longest note a user can attach to a report. */
+export const MAX_NOTE_LENGTH = 280
