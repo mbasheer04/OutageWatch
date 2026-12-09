@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { reportService } from '../outages/reportService'
 import type { Outage, ReportLocationMethod } from '../outages/types'
+import { cooldownUntil, recordSubmission } from './cooldown'
 import { findNearbyOutages, type NearbyOutage } from './findNearbyOutages'
 import { hasErrors, normaliseNote, validateReport } from './validateReport'
 
@@ -20,6 +21,7 @@ export type PendingLocation = {
  *                            \        |
  *                             \       v
  *                              -> details -> done       (submitted a new report)
+ *                             *                             -> cooldown               (reported here too recently)
  */
 export type ReportFlowState =
   | { step: 'idle' }
@@ -45,6 +47,12 @@ export type ReportFlowState =
       error: string | null
     }
   | { step: 'done'; outage: Outage; result: 'confirmed' | 'reported' }
+  | {
+      step: 'cooldown'
+      location: PendingLocation
+      /** ISO time when this browser can report near here again. */
+      until: string
+    }
 
 /** The pending location for the steps that have one. */
 export function pendingLocationOf(state: ReportFlowState): PendingLocation | null {
@@ -52,6 +60,7 @@ export function pendingLocationOf(state: ReportFlowState): PendingLocation | nul
     case 'choosingLocation':
     case 'nearbyOutages':
     case 'details':
+    case 'cooldown':
       return state.location
     default:
       return null
@@ -95,6 +104,11 @@ export function useReportFlow({
     if (state.step !== 'choosingLocation' || state.location == null) {
       return
     }
+    const until = cooldownUntil(state.location)
+    if (until != null) {
+      setState({ step: 'cooldown', location: state.location, until: until.toISOString() })
+      return
+    }
     const candidates = findNearbyOutages(outages, state.location)
     setState(
       candidates.length > 0
@@ -134,6 +148,10 @@ export function useReportFlow({
   /** "Yes, I'm affected too" on one of the nearby outages. */
   const confirmExisting = useCallback(
     async (id: string) => {
+      if (state.step !== 'nearbyOutages') {
+        return
+      }
+      const { location } = state
       setState((current) =>
         current.step === 'nearbyOutages' && current.confirmingId == null
           ? { ...current, confirmingId: id, error: null }
@@ -141,6 +159,7 @@ export function useReportFlow({
       )
       try {
         const updated = await reportService.confirmOutage(id)
+        recordSubmission(location)
         // Update the map even if the user has closed the panel meanwhile:
         // the confirmation has been recorded either way.
         onOutageUpdated(updated)
@@ -159,7 +178,7 @@ export function useReportFlow({
         )
       }
     },
-    [onOutageUpdated],
+    [state, onOutageUpdated],
   )
 
   /** Sends a new report from the details step. */
@@ -183,6 +202,7 @@ export function useReportFlow({
       setState({ ...state, submitting: true, error: null })
       try {
         const created = await reportService.submitReport(input)
+        recordSubmission(location)
         // Add it to the map even if the user closed the panel meanwhile.
         onOutageCreated(created)
         setState((current) =>

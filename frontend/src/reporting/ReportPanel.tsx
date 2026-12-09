@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { ChooseLocationStep } from './steps/ChooseLocationStep'
+import { CooldownStep } from './steps/CooldownStep'
 import { NearbyOutagesStep } from './steps/NearbyOutagesStep'
 import { ReportDetailsStep } from './steps/ReportDetailsStep'
 import { ReportDoneStep } from './steps/ReportDoneStep'
@@ -61,6 +62,11 @@ export function ReportPanel({ flow }: ReportPanelProps) {
           onSubmit={flow.submitReport}
           onBack={flow.backToLocation}
         />
+      )
+      break
+    case 'cooldown':
+      content = (
+        <CooldownStep until={state.until} onBack={flow.backToLocation} onClose={cancel} />
       )
       break
     case 'done':

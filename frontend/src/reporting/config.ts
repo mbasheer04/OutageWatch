@@ -13,3 +13,9 @@ export const MAX_NEARBY_CANDIDATES = 3
 
 /** Longest note a user can attach to a report. */
 export const MAX_NOTE_LENGTH = 280
+
+/**
+ * How long before the same browser can report or confirm again near the
+ * same spot (within NEARBY_RADIUS_M).
+ */
+export const REPORT_COOLDOWN_MS = 30 * 60 * 1000
