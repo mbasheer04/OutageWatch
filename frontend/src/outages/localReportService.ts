@@ -1,6 +1,6 @@
 import { mockOutages } from './mock'
 import type { ReportService } from './reportService'
-import type { Outage, OutageReportInput } from './types'
+import type { Outage, OutageConfirmationInput, OutageReportInput } from './types'
 
 /**
  * TEMPORARY development stand-in for the backend.
@@ -110,7 +110,9 @@ export const localReportService: ReportService = {
     return outage
   },
 
-  async confirmOutage(id: string) {
+  // The location is unused locally. BACKEND: the server should check it is
+  // near the outage, run the cooldown check on it, and store it in `reports`.
+  async confirmOutage(id: string, _input: OutageConfirmationInput) {
     await delay()
     const state = loadState()
     const outage = baseOutage(id, state)

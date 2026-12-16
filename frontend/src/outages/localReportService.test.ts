@@ -10,6 +10,7 @@ async function settle<T>(promise: Promise<T>): Promise<T> {
 
 const ongoingMock = mockOutages.find((o) => o.status === 'ongoing')!
 const restoredMock = mockOutages.find((o) => o.status === 'restored')!
+const here = { lat: 51.5, lng: -0.1, locationMethod: 'map' } as const
 
 describe('localReportService', () => {
   beforeEach(() => {
@@ -46,8 +47,8 @@ describe('localReportService', () => {
   })
 
   it('adds one to the report count on each confirmation', async () => {
-    const first = await settle(service.confirmOutage(ongoingMock.id))
-    const second = await settle(service.confirmOutage(ongoingMock.id))
+    const first = await settle(service.confirmOutage(ongoingMock.id, here))
+    const second = await settle(service.confirmOutage(ongoingMock.id, here))
     expect(first.reportCount).toBe(ongoingMock.reportCount + 1)
     expect(second.reportCount).toBe(ongoingMock.reportCount + 2)
 
@@ -58,8 +59,8 @@ describe('localReportService', () => {
   })
 
   it('refuses to confirm restored or unknown outages', async () => {
-    const restoredCall = service.confirmOutage(restoredMock.id)
-    const unknownCall = service.confirmOutage('nope')
+    const restoredCall = service.confirmOutage(restoredMock.id, here)
+    const unknownCall = service.confirmOutage('nope', here)
     // Attach handlers before running timers so the rejections aren't "unhandled".
     const checks = Promise.all([
       expect(restoredCall).rejects.toThrow(/restored/),

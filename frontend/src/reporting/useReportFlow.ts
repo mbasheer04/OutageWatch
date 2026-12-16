@@ -158,7 +158,11 @@ export function useReportFlow({
           : current,
       )
       try {
-        const updated = await reportService.confirmOutage(id)
+        const updated = await reportService.confirmOutage(id, {
+          lat: location.lat,
+          lng: location.lng,
+          locationMethod: location.method,
+        })
         recordSubmission(location)
         // Update the map even if the user has closed the panel meanwhile:
         // the confirmation has been recorded either way.

@@ -45,3 +45,12 @@ export type OutageReportInput = {
   /** Optional free text from the user. Length cap is enforced in Step 7. */
   note?: string
 }
+
+/**
+ * Where the user is when they say "I'm affected too" on an existing outage.
+ *
+ * BACKEND: request body of `POST /outages/{id}/confirmations`. The server
+ * should check the point is near the outage (ST_DWithin), use it for the
+ * duplicate/cooldown check, and store it as a row in `reports`.
+ */
+export type OutageConfirmationInput = Omit<OutageReportInput, 'note'>

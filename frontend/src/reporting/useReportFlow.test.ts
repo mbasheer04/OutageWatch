@@ -97,7 +97,11 @@ describe('useReportFlow', () => {
 
     await act(() => result.current.confirmExisting('nearby'))
 
-    expect(service.confirmOutage).toHaveBeenCalledWith('nearby')
+    expect(service.confirmOutage).toHaveBeenCalledWith('nearby', {
+      lat: pin.lat,
+      lng: pin.lng,
+      locationMethod: 'map',
+    })
     expect(onOutageUpdated).toHaveBeenCalledWith(updated)
     expect(result.current.state).toEqual({ step: 'done', outage: updated, result: 'confirmed' })
 

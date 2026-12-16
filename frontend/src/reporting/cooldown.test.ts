@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ONE_TENTH_KM_LAT } from '../test/fixtures'
-import { NEARBY_RADIUS_M, REPORT_COOLDOWN_MS } from './config'
+import { distanceMeters } from '../lib/geo'
+import { COOLDOWN_RADIUS_M, REPORT_COOLDOWN_MS } from './config'
 import { cooldownUntil, recordSubmission } from './cooldown'
 
 const here = { lat: 51.5, lng: -0.1 }
@@ -17,13 +18,15 @@ describe('cooldown', () => {
     expect(cooldownUntil(here, T0 + REPORT_COOLDOWN_MS)).toBeNull()
   })
 
-  it('blocks nearby spots but not ones outside the radius', () => {
+  it('blocks the same street but not the next one over', () => {
     recordSubmission(here, T0)
-    const near = { lat: here.lat + 2 * ONE_TENTH_KM_LAT, lng: here.lng }
-    const farTenths = Math.ceil(NEARBY_RADIUS_M / 111) + 2
-    const far = { lat: here.lat + farTenths * ONE_TENTH_KM_LAT, lng: here.lng }
-    expect(cooldownUntil(near, T0 + 1000)).not.toBeNull()
-    expect(cooldownUntil(far, T0 + 1000)).toBeNull()
+    // ONE_TENTH_KM_LAT is ~111 m, so ~50 m is inside the radius and ~200 m is outside.
+    const sameStreet = { lat: here.lat + ONE_TENTH_KM_LAT * 0.45, lng: here.lng }
+    const nextStreet = { lat: here.lat + ONE_TENTH_KM_LAT * 1.8, lng: here.lng }
+    expect(distanceMeters(here, sameStreet)).toBeLessThan(COOLDOWN_RADIUS_M)
+    expect(distanceMeters(here, nextStreet)).toBeGreaterThan(COOLDOWN_RADIUS_M)
+    expect(cooldownUntil(sameStreet, T0 + 1000)).not.toBeNull()
+    expect(cooldownUntil(nextStreet, T0 + 1000)).toBeNull()
   })
 
   it('counts from the most recent nearby submission', () => {
