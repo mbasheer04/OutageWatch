@@ -1,0 +1,39 @@
+# OutageWatch Backend
+
+FastAPI app server. Python 3.12+.
+
+## Endpoints
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/outages?bbox=minLng,minLat,maxLng,maxLat` | Outages in the map area (all if `bbox` is omitted) |
+| POST | `/reports` | New community outage at the user's location |
+| POST | `/outages/{id}/confirmations` | "I'm affected too" on an existing outage |
+| GET | `/health` | Liveness check |
+
+Interactive docs are served at `/docs`.
+
+## Layout
+
+```
+app/
+  main.py          App setup: CORS, error handling, routers
+  config.py        Settings
+  schemas.py       Request/response models (the API contract)
+  errors.py        Domain errors -> HTTP status codes
+  api/             Routes (HTTP only) and dependency wiring
+  services/        Business rules
+  repositories/    Data access (in-memory for now, PostGIS next)
+```
+
+Requests flow `api -> services -> repositories`. Each layer only knows the one below it.
+
+## Setup
+
+```sh
+cd backend
+python -m venv .venv
+.venv\Scripts\activate
+pip install -e ".[dev]"
+uvicorn app.main:app --reload
+```

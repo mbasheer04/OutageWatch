@@ -7,10 +7,9 @@ Map of power outages from official utility data and community reports.
 | Folder | What's in it |
 |---|---|
 | `frontend/` | React + TypeScript + Vite web app (Leaflet map) |
-| `specs/` | Feature specs and plans |
-| `OutageWatch_FR.md` | Functional requirements |
+| `backend/` | FastAPI app server (see `backend/README.md`) |
 
-Planned: `backend/` (FastAPI + PostgreSQL/PostGIS) and `infra/` (AWS).
+Planned: PostgreSQL/PostGIS and Redis for the backend, `infra/` (AWS) later.
 
 ## Running the frontend
 
