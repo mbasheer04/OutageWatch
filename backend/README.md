@@ -45,3 +45,6 @@ alembic upgrade head
 python -m app.seed
 uvicorn app.main:app --reload
 ```
+
+The frontend expects the API at `http://127.0.0.1:8000`. To change that, see
+`frontend/.env.example`.

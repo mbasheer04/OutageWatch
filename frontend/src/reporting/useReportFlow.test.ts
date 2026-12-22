@@ -20,18 +20,19 @@ const pin: PendingLocation = { lat: 51.5, lng: -0.1, method: 'map' }
 const nearbyOutage = ongoing({ id: 'nearby', lat: pin.lat + 2 * ONE_TENTH_KM_LAT, lng: pin.lng })
 const farOutage = ongoing({ id: 'far', lat: pin.lat + 1, lng: pin.lng })
 
+/** Renders the hook with a server that has `outages` near the pin. */
 function setup(outages: Outage[]) {
-  const onOutageCreated = vi.fn()
-  const onOutageUpdated = vi.fn()
-  const hook = renderHook(() => useReportFlow({ outages, onOutageCreated, onOutageUpdated }))
-  return { ...hook, onOutageCreated, onOutageUpdated }
+  service.listOutages.mockResolvedValue(outages)
+  const onOutageSaved = vi.fn()
+  const hook = renderHook(() => useReportFlow({ onOutageSaved }))
+  return { ...hook, onOutageSaved }
 }
 
 /** Starts reporting, drops the pin and presses Continue. */
-function continueWithPin(result: ReturnType<typeof setup>['result']) {
+async function continueWithPin(result: ReturnType<typeof setup>['result']) {
   act(() => result.current.start('map'))
   act(() => result.current.setLocation(pin))
-  act(() => result.current.continueFromLocation())
+  await act(() => result.current.continueFromLocation())
 }
 
 describe('useReportFlow', () => {
@@ -47,19 +48,21 @@ describe('useReportFlow', () => {
       step: 'choosingLocation',
       mode: 'device',
       location: null,
+      checking: false,
+      error: null,
     })
   })
 
-  it('does nothing on Continue without a location', () => {
+  it('does nothing on Continue without a location', async () => {
     const { result } = setup([])
     act(() => result.current.start('map'))
-    act(() => result.current.continueFromLocation())
+    await act(() => result.current.continueFromLocation())
     expect(result.current.state.step).toBe('choosingLocation')
   })
 
-  it('offers nearby outages after Continue', () => {
+  it('offers nearby outages after Continue', async () => {
     const { result } = setup([nearbyOutage, farOutage])
-    continueWithPin(result)
+    await continueWithPin(result)
     const { state } = result.current
     expect(state.step).toBe('nearbyOutages')
     if (state.step === 'nearbyOutages') {
@@ -67,33 +70,84 @@ describe('useReportFlow', () => {
     }
   })
 
-  it('goes straight to the form when nothing is nearby', () => {
+  it('asks the server for the area around the pin', async () => {
+    const { result } = setup([])
+    await continueWithPin(result)
+    const [area] = service.listOutages.mock.calls[0]
+    expect(area.minLat).toBeLessThan(pin.lat)
+    expect(area.maxLat).toBeGreaterThan(pin.lat)
+    expect(area.minLng).toBeLessThan(pin.lng)
+    expect(area.maxLng).toBeGreaterThan(pin.lng)
+  })
+
+  it('stays on the location step with an error if the nearby check fails', async () => {
+    const { result } = setup([])
+    service.listOutages.mockRejectedValue(new Error('Server down'))
+    await continueWithPin(result)
+    expect(result.current.state).toMatchObject({
+      step: 'choosingLocation',
+      location: pin,
+      checking: false,
+      error: 'Server down',
+    })
+  })
+
+  it('ignores the nearby check if the pin moves while it runs', async () => {
+    const { result } = setup([])
+    let respond: (outages: Outage[]) => void = () => {}
+    service.listOutages.mockReturnValue(new Promise((resolve) => (respond = resolve)))
+    act(() => result.current.start('map'))
+    act(() => result.current.setLocation(pin))
+    let check: Promise<void> = Promise.resolve()
+    act(() => {
+      check = result.current.continueFromLocation()
+    })
+    expect(result.current.state).toMatchObject({ checking: true })
+
+    const movedPin = { ...pin, lat: pin.lat + 1 }
+    act(() => result.current.setLocation(movedPin))
+    await act(async () => {
+      respond([nearbyOutage])
+      await check
+    })
+    expect(result.current.state).toMatchObject({
+      step: 'choosingLocation',
+      location: movedPin,
+      checking: false,
+    })
+  })
+
+  it('goes straight to the form when nothing is nearby', async () => {
     const { result } = setup([farOutage])
-    continueWithPin(result)
+    await continueWithPin(result)
     expect(result.current.state.step).toBe('details')
   })
 
-  it('shows the cooldown screen after a recent nearby submission', () => {
+  it('shows the cooldown screen after a recent nearby submission', async () => {
     recordSubmission(pin)
     const { result } = setup([nearbyOutage])
-    continueWithPin(result)
+    await continueWithPin(result)
     expect(result.current.state.step).toBe('cooldown')
   })
 
-  it('Back keeps the pin and switches to map mode', () => {
+  it('Back keeps the pin and switches to map mode', async () => {
     const { result } = setup([farOutage])
     act(() => result.current.start('device'))
     act(() => result.current.setLocation(pin))
-    act(() => result.current.continueFromLocation())
+    await act(() => result.current.continueFromLocation())
     act(() => result.current.backToLocation())
-    expect(result.current.state).toEqual({ step: 'choosingLocation', mode: 'map', location: pin })
+    expect(result.current.state).toMatchObject({
+      step: 'choosingLocation',
+      mode: 'map',
+      location: pin,
+    })
   })
 
   it('confirming an outage updates the map, finishes and starts the cooldown', async () => {
     const updated = { ...nearbyOutage, reportCount: 1 }
     service.confirmOutage.mockResolvedValue(updated)
-    const { result, onOutageUpdated } = setup([nearbyOutage])
-    continueWithPin(result)
+    const { result, onOutageSaved } = setup([nearbyOutage])
+    await continueWithPin(result)
 
     await act(() => result.current.confirmExisting('nearby'))
 
@@ -102,24 +156,24 @@ describe('useReportFlow', () => {
       lng: pin.lng,
       locationMethod: 'map',
     })
-    expect(onOutageUpdated).toHaveBeenCalledWith(updated)
+    expect(onOutageSaved).toHaveBeenCalledWith(updated)
     expect(result.current.state).toEqual({ step: 'done', outage: updated, result: 'confirmed' })
 
     // A second attempt at the same spot now hits the cooldown.
     act(() => result.current.start('map'))
     act(() => result.current.setLocation(pin))
-    act(() => result.current.continueFromLocation())
+    await act(() => result.current.continueFromLocation())
     expect(result.current.state.step).toBe('cooldown')
   })
 
   it('shows an error and stays put if confirming fails', async () => {
     service.confirmOutage.mockRejectedValue(new Error('Server down'))
-    const { result, onOutageUpdated } = setup([nearbyOutage])
-    continueWithPin(result)
+    const { result, onOutageSaved } = setup([nearbyOutage])
+    await continueWithPin(result)
 
     await act(() => result.current.confirmExisting('nearby'))
 
-    expect(onOutageUpdated).not.toHaveBeenCalled()
+    expect(onOutageSaved).not.toHaveBeenCalled()
     expect(result.current.state).toMatchObject({
       step: 'nearbyOutages',
       confirmingId: null,
@@ -130,8 +184,8 @@ describe('useReportFlow', () => {
   it('submits a new report with a trimmed note', async () => {
     const created = ongoing({ id: 'new', source: 'community', reportCount: 1 })
     service.submitReport.mockResolvedValue(created)
-    const { result, onOutageCreated } = setup([])
-    continueWithPin(result)
+    const { result, onOutageSaved } = setup([])
+    await continueWithPin(result)
 
     await act(() => result.current.submitReport('  Street lights out  '))
 
@@ -141,13 +195,13 @@ describe('useReportFlow', () => {
       locationMethod: 'map',
       note: 'Street lights out',
     })
-    expect(onOutageCreated).toHaveBeenCalledWith(created)
+    expect(onOutageSaved).toHaveBeenCalledWith(created)
     expect(result.current.state).toEqual({ step: 'done', outage: created, result: 'reported' })
   })
 
   it('does not submit an invalid report', async () => {
     const { result } = setup([])
-    continueWithPin(result)
+    await continueWithPin(result)
     await act(() => result.current.submitReport('a'.repeat(1000)))
     expect(service.submitReport).not.toHaveBeenCalled()
     expect(result.current.state.step).toBe('details')
@@ -156,7 +210,7 @@ describe('useReportFlow', () => {
   it('keeps the form open with an error if submitting fails', async () => {
     service.submitReport.mockRejectedValue(new Error('Server down'))
     const { result } = setup([])
-    continueWithPin(result)
+    await continueWithPin(result)
     await act(() => result.current.submitReport(''))
     expect(result.current.state).toMatchObject({
       step: 'details',
@@ -165,9 +219,9 @@ describe('useReportFlow', () => {
     })
   })
 
-  it('Cancel returns to idle from any step', () => {
+  it('Cancel returns to idle from any step', async () => {
     const { result } = setup([nearbyOutage])
-    continueWithPin(result)
+    await continueWithPin(result)
     act(() => result.current.cancel())
     expect(result.current.state).toEqual({ step: 'idle' })
   })

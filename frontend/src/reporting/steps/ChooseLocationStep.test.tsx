@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ChooseLocationStep } from './ChooseLocationStep'
 
@@ -15,15 +16,21 @@ function mockGeolocation(result: { coords: Partial<GeolocationCoordinates> } | {
   return getCurrentPosition
 }
 
-function setup(mode: 'device' | 'map') {
+function setup(
+  mode: 'device' | 'map',
+  props: Partial<ComponentProps<typeof ChooseLocationStep>> = {},
+) {
   const onLocationChange = vi.fn()
   render(
     <ChooseLocationStep
       mode={mode}
       location={null}
+      checking={false}
+      error={null}
       onLocationChange={onLocationChange}
       onContinue={vi.fn()}
       onCancel={vi.fn()}
+      {...props}
     />,
   )
   return { onLocationChange }
@@ -69,5 +76,16 @@ describe('ChooseLocationStep', () => {
     mockGeolocation({ coords: { latitude: 0, longitude: 0, accuracy: 1 } })
     setup('map')
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+  })
+
+  it('disables the button while checking for nearby outages', () => {
+    setup('map', { location: { lat: 51.5, lng: -0.1, method: 'map' }, checking: true })
+    expect(screen.getByRole('button', { name: 'Checking…' })).toBeDisabled()
+  })
+
+  it('shows an error from the nearby check and allows another try', () => {
+    setup('map', { location: { lat: 51.5, lng: -0.1, method: 'map' }, error: 'Server down' })
+    expect(screen.getByRole('alert')).toHaveTextContent('Server down')
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
   })
 })

@@ -35,6 +35,8 @@ export function ReportPanel({ flow }: ReportPanelProps) {
         <ChooseLocationStep
           mode={state.mode}
           location={state.location}
+          checking={state.checking}
+          error={state.error}
           onLocationChange={flow.setLocation}
           onContinue={flow.continueFromLocation}
           onCancel={cancel}

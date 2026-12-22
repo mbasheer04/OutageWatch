@@ -42,9 +42,9 @@ class OutageService:
         async with self._repository.transaction():
             outage = await self._repository.get_outage_for_update(outage_id)
             if outage is None:
-                raise OutageNotFound(f"Outage {outage_id} not found")
+                raise OutageNotFound("This outage no longer exists")
             if outage.status != "ongoing":
-                raise OutageAlreadyRestored(f"Outage {outage_id} has already been restored")
+                raise OutageAlreadyRestored("This outage has already been restored")
             # Stops people confirming outages they aren't anywhere near.
             if not await self._repository.is_within(
                 outage_id, confirmation.lat, confirmation.lng, NEARBY_RADIUS_M

@@ -1,4 +1,4 @@
-"""Development data: the same five London outages as frontend/src/outages/mock.ts.
+"""Development data: five London outages.
 
 Covers official vs community, ongoing vs restored, with and without an ETA.
 A script (python -m app.seed). Safe to repeat: existing rows are left alone.

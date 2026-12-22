@@ -8,6 +8,9 @@ import type { PendingLocation } from '../useReportFlow'
 type ChooseLocationStepProps = {
   mode: ReportLocationMethod
   location: PendingLocation | null
+  /** True while looking up outages near the location. */
+  checking: boolean
+  error: string | null
   onLocationChange: (location: PendingLocation) => void
   onContinue: () => void
   onCancel: () => void
@@ -16,6 +19,8 @@ type ChooseLocationStepProps = {
 export function ChooseLocationStep({
   mode,
   location,
+  checking,
+  error,
   onLocationChange,
   onContinue,
   onCancel,
@@ -27,6 +32,7 @@ export function ChooseLocationStep({
   )
   const deviceLocation = useDeviceLocation(handleLocated)
   const isLocating = deviceLocation.status === 'locating'
+  const errorMessage = error ?? deviceLocation.error
 
   // "Use Current Location": ask for the device location as soon as the step
   // opens. The ref stops StrictMode's double effect run from asking twice.
@@ -59,9 +65,9 @@ export function ChooseLocationStep({
         aria-hidden
       />
       <div className="report-panel__body">
-        {deviceLocation.error != null && (
+        {errorMessage != null && (
           <p className="report-panel__error" role="alert">
-            {deviceLocation.error}
+            {errorMessage}
           </p>
         )}
         <p className="report-panel__text" aria-live="polite">
@@ -82,9 +88,9 @@ export function ChooseLocationStep({
           type="button"
           className="report-panel__button report-panel__button--primary"
           onClick={onContinue}
-          disabled={location == null || isLocating}
+          disabled={location == null || isLocating || checking}
         >
-          Continue
+          {checking ? 'Checking…' : 'Continue'}
         </button>
       </div>
     </div>

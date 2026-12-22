@@ -12,9 +12,8 @@ export type NearbyOutage = {
  *
  * Restored outages are skipped: a new power cut there is a new outage.
  *
- * BACKEND: this scans every outage in the browser, which only works because
- * the list is small. On the server it becomes an indexed PostGIS query
- * (e.g. ST_DWithin on a geography column, ordered by distance).
+ * Expects outages already narrowed to a box around the point (the server does
+ * that with an indexed query); this trims the corners, sorts and limits.
  */
 export function findNearbyOutages(
   outages: Outage[],

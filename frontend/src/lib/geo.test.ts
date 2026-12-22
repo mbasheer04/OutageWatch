@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { distanceMeters, formatDistance } from './geo'
+import { boundsAround, clampBounds, distanceMeters, formatDistance } from './geo'
 
 describe('distanceMeters', () => {
   it('is zero for the same point', () => {
@@ -16,6 +16,28 @@ describe('distanceMeters', () => {
     const a = { lat: 51.5, lng: -0.1 }
     const b = { lat: 51.52, lng: -0.05 }
     expect(distanceMeters(a, b)).toBeCloseTo(distanceMeters(b, a), 6)
+  })
+})
+
+describe('boundsAround', () => {
+  it('reaches the radius in every direction', () => {
+    const point = { lat: 51.5, lng: -0.1 }
+    const box = boundsAround(point, 1000)
+    expect(distanceMeters(point, { ...point, lat: box.maxLat })).toBeCloseTo(1000, 0)
+    expect(distanceMeters(point, { ...point, lat: box.minLat })).toBeCloseTo(1000, 0)
+    expect(distanceMeters(point, { ...point, lng: box.maxLng })).toBeGreaterThanOrEqual(1000)
+    expect(distanceMeters(point, { ...point, lng: box.minLng })).toBeGreaterThanOrEqual(1000)
+  })
+})
+
+describe('clampBounds', () => {
+  it('limits a zoomed-out view to one world', () => {
+    expect(clampBounds({ minLng: -400, minLat: -95, maxLng: 400, maxLat: 95 })).toEqual({
+      minLng: -180,
+      minLat: -90,
+      maxLng: 180,
+      maxLat: 90,
+    })
   })
 })
 
