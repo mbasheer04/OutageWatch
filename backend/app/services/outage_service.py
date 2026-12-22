@@ -7,7 +7,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from uuid import UUID
 
-from app.config import NEARBY_RADIUS_M
+from app.config import SAME_SPOT_RADIUS_M
 from app.errors import OutageAlreadyRestored, OutageNotFound, TooFarFromOutage
 from app.repositories.outage_repository import OutageRepository
 from app.schemas import BoundingBox, ConfirmationIn, Outage, ReportIn
@@ -30,7 +30,7 @@ class OutageService:
 
     async def submit_report(self, report: ReportIn) -> Outage:
         # The rate limit has already run by now (limit_submissions in api/deps.py).
-        # Later: a per-submitter duplicate check (100 m / 10 min, matching the
+        # Later: a per-submitter duplicate check (25 m / 10 min, matching the
         # frontend cooldown) and, possibly, auto-attaching the report to an
         # ongoing outage that's very close.
         async with self._repository.transaction():
@@ -47,7 +47,7 @@ class OutageService:
                 raise OutageAlreadyRestored("This outage has already been restored")
             # Stops people confirming outages they aren't anywhere near.
             if not await self._repository.is_within(
-                outage_id, confirmation.lat, confirmation.lng, NEARBY_RADIUS_M
+                outage_id, confirmation.lat, confirmation.lng, SAME_SPOT_RADIUS_M
             ):
                 raise TooFarFromOutage("You're too far from this outage to confirm it")
             return await self._repository.add_confirmation(outage_id, confirmation, self._clock())

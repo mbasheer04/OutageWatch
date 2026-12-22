@@ -6,8 +6,9 @@ from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
-# Must match the frontend's reporting/config.ts.
-NEARBY_RADIUS_M = 1000
+# These two must match the frontend's reporting/config.ts.
+# How close someone must be to an outage to confirm it.
+SAME_SPOT_RADIUS_M = 25
 MAX_NOTE_LENGTH = 280
 
 # Reports and confirmations share this limit, counted per IP address.

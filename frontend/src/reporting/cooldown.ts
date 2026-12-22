@@ -1,5 +1,5 @@
 import { distanceMeters, type LatLng } from '../lib/geo'
-import { COOLDOWN_RADIUS_M, REPORT_COOLDOWN_MS } from './config'
+import { REPORT_COOLDOWN_MS, SAME_SPOT_RADIUS_M } from './config'
 
 /**
  * TEMPORARY client-side duplicate limit (FR-014).
@@ -41,7 +41,7 @@ function isActive(submission: Submission, now: number): boolean {
  */
 export function cooldownUntil(point: LatLng, now = Date.now()): Date | null {
   const latest = load()
-    .filter((s) => isActive(s, now) && distanceMeters(s, point) <= COOLDOWN_RADIUS_M)
+    .filter((s) => isActive(s, now) && distanceMeters(s, point) <= SAME_SPOT_RADIUS_M)
     .map((s) => Date.parse(s.at))
     .sort((a, b) => b - a)[0]
   return latest == null ? null : new Date(latest + REPORT_COOLDOWN_MS)

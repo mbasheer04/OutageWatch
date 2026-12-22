@@ -1,6 +1,6 @@
 import { distanceMeters, type LatLng } from '../lib/geo'
 import type { OngoingOutage, Outage } from '../outages/types'
-import { MAX_NEARBY_CANDIDATES, NEARBY_RADIUS_M } from './config'
+import { MAX_NEARBY_CANDIDATES, SAME_SPOT_RADIUS_M } from './config'
 
 export type NearbyOutage = {
   outage: OngoingOutage
@@ -18,7 +18,7 @@ export type NearbyOutage = {
 export function findNearbyOutages(
   outages: Outage[],
   point: LatLng,
-  radiusM = NEARBY_RADIUS_M,
+  radiusM = SAME_SPOT_RADIUS_M,
   limit = MAX_NEARBY_CANDIDATES,
 ): NearbyOutage[] {
   return outages

@@ -17,7 +17,8 @@ vi.mock('../outages/reportService', () => ({
 const service = vi.mocked(reportService)
 
 const pin: PendingLocation = { lat: 51.5, lng: -0.1, method: 'map' }
-const nearbyOutage = ongoing({ id: 'nearby', lat: pin.lat + 2 * ONE_TENTH_KM_LAT, lng: pin.lng })
+/** About 11 m from the pin. */
+const nearbyOutage = ongoing({ id: 'nearby', lat: pin.lat + 0.1 * ONE_TENTH_KM_LAT, lng: pin.lng })
 const farOutage = ongoing({ id: 'far', lat: pin.lat + 1, lng: pin.lng })
 
 /** Renders the hook with a server that has `outages` near the pin. */

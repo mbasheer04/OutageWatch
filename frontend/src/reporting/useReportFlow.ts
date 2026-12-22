@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { boundsAround } from '../lib/geo'
 import { reportService } from '../outages/reportService'
 import type { Outage, ReportLocationMethod } from '../outages/types'
-import { NEARBY_RADIUS_M } from './config'
+import { SAME_SPOT_RADIUS_M } from './config'
 import { cooldownUntil, recordSubmission } from './cooldown'
 import { findNearbyOutages, type NearbyOutage } from './findNearbyOutages'
 import { hasErrors, normaliseNote, validateReport } from './validateReport'
@@ -130,7 +130,7 @@ export function useReportFlow({ onOutageSaved }: UseReportFlowOptions) {
     try {
       // Ask the server rather than using the map's outages: those only cover
       // the visible area, so one just off screen would be missed.
-      const outages = await reportService.listOutages(boundsAround(location, NEARBY_RADIUS_M))
+      const outages = await reportService.listOutages(boundsAround(location, SAME_SPOT_RADIUS_M))
       const candidates = findNearbyOutages(outages, location)
       finish(
         candidates.length > 0
