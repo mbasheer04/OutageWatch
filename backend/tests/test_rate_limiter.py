@@ -8,19 +8,26 @@ from app.services.rate_limiter import RateLimiter, client_id
 
 
 class FakeRedis:
-    """Stands in for Redis: counts calls per key, or fails if `down`."""
+    """Stands in for Redis and the script: allows `limit` calls per key, or fails if `down`.
 
-    def __init__(self, ttl_s: int = 480, down: bool = False) -> None:
+    It doesn't run the Lua script, so the sliding itself isn't covered here.
+    """
+
+    def __init__(self, wait_ms: int = 480_000, down: bool = False) -> None:
         self.counts: dict[str, int] = {}
-        self.ttl_s = ttl_s
+        self.wait_ms = wait_ms
         self.down = down
 
     def register_script(self, _script: str):
-        async def run(keys: list[str], args: list[int]) -> list[int]:
+        async def run(keys: list[str], args: list[int]) -> int:
             if self.down:
                 raise RedisConnectionError("down")
-            self.counts[keys[0]] = self.counts.get(keys[0], 0) + 1
-            return [self.counts[keys[0]], self.ttl_s]
+            limit, _window_ms = args
+            count = self.counts.get(keys[0], 0)
+            if count >= limit:
+                return self.wait_ms
+            self.counts[keys[0]] = count + 1
+            return 0
 
         return run
 
@@ -31,7 +38,7 @@ def limiter(redis: FakeRedis) -> RateLimiter:
 
 def test_blocks_only_after_the_limit():
     async def scenario():
-        limit = limiter(FakeRedis(ttl_s=61))
+        limit = limiter(FakeRedis(wait_ms=60_001))
         await limit.check("a")
         await limit.check("a")
         with pytest.raises(RateLimited) as caught:

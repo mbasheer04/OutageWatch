@@ -11,7 +11,7 @@ FastAPI app server on PostgreSQL + PostGIS, with Redis for rate limiting. Python
 | POST | `/outages/{id}/confirmations` | "I'm affected too" on an existing outage |
 | GET | `/health` | Checks the app can reach the database (503 if not), and shows whether Redis is up |
 
-The two POST endpoints share a limit of 5 requests per 10 minutes per IP address.
+The two POST endpoints share a limit of 5 requests in any 10 minutes per IP address.
 Over that, they return 429 with a `Retry-After` header.
 
 Interactive docs are served at `/docs`.
