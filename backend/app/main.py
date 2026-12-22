@@ -1,16 +1,30 @@
 """App entry point: builds the FastAPI app that Uvicorn serves."""
 
-from fastapi import FastAPI, Request
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.api import outages, reports
+from app.api.deps import Session
 from app.config import CORS_ORIGINS
+from app.db.session import engine
 from app.errors import DomainError
 
 
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    yield
+    # Close pooled database connections on shutdown.
+    await engine.dispose()
+
+
 def create_app() -> FastAPI:
-    app = FastAPI(title="OutageWatch API", version="0.1.0")
+    app = FastAPI(title="OutageWatch API", version="0.1.0", lifespan=lifespan)
 
     app.add_middleware(
         CORSMiddleware,
@@ -25,8 +39,14 @@ def create_app() -> FastAPI:
         return JSONResponse(status_code=exc.status_code, content={"detail": exc.message})
 
     @app.get("/health", tags=["health"])
-    async def health() -> dict[str, str]:
-        # Step 3+: also ping Postgres and Redis.
+    async def health(session: Session) -> dict[str, str]:
+        # Step 5: also ping Redis.
+        try:
+            await session.execute(text("SELECT 1"))
+        except (SQLAlchemyError, OSError):
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE, "Database unavailable"
+            ) from None
         return {"status": "ok"}
 
     app.include_router(outages.router)

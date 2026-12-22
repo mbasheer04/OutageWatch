@@ -7,6 +7,7 @@ the OpenAPI schema FastAPI builds from these models.
 
 from datetime import datetime
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic.alias_generators import to_camel
@@ -25,7 +26,7 @@ class CamelModel(BaseModel):
 
 
 class OutageBase(CamelModel):
-    id: str
+    id: UUID
     lat: Latitude
     lng: Longitude
     source: Literal["official", "community"]
@@ -72,7 +73,8 @@ class ReportIn(ConfirmationIn):
         # Same rule as the frontend: trim, and treat blank as no note.
         if note is None:
             return None
-        note = note.strip()
+        # Postgres text columns can't store NUL characters.
+        note = note.replace("\x00", "").strip()
         if len(note) > MAX_NOTE_LENGTH:
             raise ValueError(f"Note must be {MAX_NOTE_LENGTH} characters or fewer")
         return note or None
@@ -88,6 +90,3 @@ class BoundingBox(BaseModel):
     min_lat: Latitude
     max_lng: Longitude
     max_lat: Latitude
-
-    def contains(self, lat: float, lng: float) -> bool:
-        return self.min_lat <= lat <= self.max_lat and self.min_lng <= lng <= self.max_lng

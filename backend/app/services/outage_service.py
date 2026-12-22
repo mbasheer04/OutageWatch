@@ -5,10 +5,10 @@ Routes call this; this calls the repository. No HTTP, no SQL here.
 
 from collections.abc import Callable
 from datetime import UTC, datetime
+from uuid import UUID
 
 from app.config import NEARBY_RADIUS_M
 from app.errors import OutageAlreadyRestored, OutageNotFound, TooFarFromOutage
-from app.geo import distance_m
 from app.repositories.outage_repository import OutageRepository
 from app.schemas import BoundingBox, ConfirmationIn, Outage, ReportIn
 
@@ -30,21 +30,24 @@ class OutageService:
 
     async def submit_report(self, report: ReportIn) -> Outage:
         # Step 5: the Redis rate limit runs before this (as a route dependency).
-        # BACKEND (later): a per-submitter duplicate check (100 m / 10 min,
-        # matching the frontend cooldown) and, possibly, auto-attaching the
-        # report to an ongoing outage that's very close.
-        return await self._repository.create_community_outage(report, self._clock())
+        # Later: a per-submitter duplicate check (100 m / 10 min, matching the
+        # frontend cooldown) and, possibly, auto-attaching the report to an
+        # ongoing outage that's very close.
+        async with self._repository.transaction():
+            return await self._repository.create_community_outage(report, self._clock())
 
-    async def confirm_outage(self, outage_id: str, confirmation: ConfirmationIn) -> Outage:
-        outage = await self._repository.get_outage(outage_id)
-        if outage is None:
-            raise OutageNotFound(f"Outage {outage_id} not found")
-        if outage.status != "ongoing":
-            raise OutageAlreadyRestored(f"Outage {outage_id} has already been restored")
-        # Stops people confirming outages they aren't anywhere near.
-        # Step 3 moves this into the query (ST_DWithin).
-        if distance_m(confirmation.lat, confirmation.lng, outage.lat, outage.lng) > NEARBY_RADIUS_M:
-            raise TooFarFromOutage("You're too far from this outage to confirm it")
-        # Step 3: the check above and this write should share one transaction,
-        # so the outage can't be restored in between.
-        return await self._repository.add_confirmation(outage_id, confirmation, self._clock())
+    async def confirm_outage(self, outage_id: UUID, confirmation: ConfirmationIn) -> Outage:
+        # The checks and the write share one transaction with the outage locked,
+        # so it can't be restored in between and no confirmation is lost.
+        async with self._repository.transaction():
+            outage = await self._repository.get_outage_for_update(outage_id)
+            if outage is None:
+                raise OutageNotFound(f"Outage {outage_id} not found")
+            if outage.status != "ongoing":
+                raise OutageAlreadyRestored(f"Outage {outage_id} has already been restored")
+            # Stops people confirming outages they aren't anywhere near.
+            if not await self._repository.is_within(
+                outage_id, confirmation.lat, confirmation.lng, NEARBY_RADIUS_M
+            ):
+                raise TooFarFromOutage("You're too far from this outage to confirm it")
+            return await self._repository.add_confirmation(outage_id, confirmation, self._clock())

@@ -1,29 +1,43 @@
 """The data-access seam, same idea as the frontend's ReportService.
 
-Services depend on this Protocol, not on a concrete store, so step 3 can add
-a SQLAlchemy + PostGIS implementation without touching services or routes.
-Methods are async because the database version will be.
+Services depend on this Protocol, not on SQLAlchemy, so business rules can be
+tested with a fake and never contain SQL.
 """
 
+from contextlib import AbstractAsyncContextManager
 from datetime import datetime
-from typing import Protocol
+from typing import Any, Protocol
+from uuid import UUID
 
 from app.schemas import BoundingBox, ConfirmationIn, Outage, ReportIn
 
 
 class OutageRepository(Protocol):
+    def transaction(self) -> AbstractAsyncContextManager[Any]:
+        """Everything inside commits together, or rolls back if anything raises."""
+        ...
+
     async def list_outages(self, bbox: BoundingBox | None) -> list[Outage]:
         """Outages inside the box, or all of them when bbox is None."""
         ...
 
-    async def get_outage(self, outage_id: str) -> Outage | None: ...
+    async def get_outage_for_update(self, outage_id: UUID) -> Outage | None:
+        """Reads an outage and locks it until the transaction ends."""
+        ...
+
+    async def is_within(self, outage_id: UUID, lat: float, lng: float, radius_m: float) -> bool:
+        """Whether the point is within radius_m metres of the outage."""
+        ...
 
     async def create_community_outage(self, report: ReportIn, now: datetime) -> Outage:
-        """Stores the report and a new community outage at its location."""
+        """Stores a new community outage and the report that created it."""
         ...
 
     async def add_confirmation(
-        self, outage_id: str, confirmation: ConfirmationIn, now: datetime
+        self, outage_id: UUID, confirmation: ConfirmationIn, now: datetime
     ) -> Outage:
-        """Stores the confirmation as a report on the outage and bumps its count."""
+        """Stores the confirmation as a report and bumps the outage's count.
+
+        Lock the outage with get_outage_for_update first, in the same transaction.
+        """
         ...

@@ -1,6 +1,6 @@
 # OutageWatch Backend
 
-FastAPI app server. Python 3.12+.
+FastAPI app server on PostgreSQL + PostGIS. Python 3.12+.
 
 ## Endpoints
 
@@ -9,7 +9,7 @@ FastAPI app server. Python 3.12+.
 | GET | `/outages?bbox=minLng,minLat,maxLng,maxLat` | Outages in the map area (all if `bbox` is omitted) |
 | POST | `/reports` | New community outage at the user's location |
 | POST | `/outages/{id}/confirmations` | "I'm affected too" on an existing outage |
-| GET | `/health` | Liveness check |
+| GET | `/health` | Checks the app can reach the database (503 if not) |
 
 Interactive docs are served at `/docs`.
 
@@ -18,22 +18,30 @@ Interactive docs are served at `/docs`.
 ```
 app/
   main.py          App setup: CORS, error handling, routers
-  config.py        Settings
+  config.py        Business constants, and settings from the repo's .env
   schemas.py       Request/response models (the API contract)
   errors.py        Domain errors -> HTTP status codes
   api/             Routes (HTTP only) and dependency wiring
   services/        Business rules
-  repositories/    Data access (in-memory for now, PostGIS next)
+  repositories/    Data access: an interface and its PostGIS implementation
+  db/              Engine, sessions and table models
+  seed.py          Development data
+alembic/           Database migrations
 ```
 
 Requests flow `api -> services -> repositories`. Each layer only knows the one below it.
 
 ## Setup
 
+Needs a `.env` in the repo root (copy `.env.example`).
+
 ```sh
+docker compose up -d
 cd backend
 python -m venv .venv
 .venv\Scripts\activate
 pip install -e ".[dev]"
+alembic upgrade head
+python -m app.seed
 uvicorn app.main:app --reload
 ```

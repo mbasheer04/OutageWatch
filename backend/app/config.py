@@ -1,8 +1,10 @@
-"""App-wide settings.
+"""App-wide settings: fixed business rules, plus values from the environment."""
 
-Plain constants for now. When the database and Redis arrive (steps 2-5),
-connection strings move to environment variables via pydantic-settings.
-"""
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import URL
 
 # Must match the frontend's reporting/config.ts.
 NEARBY_RADIUS_M = 1000
@@ -10,3 +12,35 @@ MAX_NOTE_LENGTH = 280
 
 # Origins allowed to call the API from a browser (the Vite dev server).
 CORS_ORIGINS = ["http://localhost:5173"]
+
+# The same .env that Docker Compose reads, so the password lives in one place.
+ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+
+
+class Settings(BaseSettings):
+    """Read from environment variables first, then from the repo's .env."""
+
+    model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
+
+    postgres_user: str
+    postgres_password: str
+    postgres_db: str
+    postgres_host: str = "127.0.0.1"
+    postgres_port: int = 5433
+
+    @property
+    def database_url(self) -> URL:
+        # URL.create escapes special characters in the password.
+        return URL.create(
+            "postgresql+asyncpg",
+            username=self.postgres_user,
+            password=self.postgres_password,
+            host=self.postgres_host,
+            port=self.postgres_port,
+            database=self.postgres_db,
+        )
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

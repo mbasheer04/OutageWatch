@@ -1,4 +1,5 @@
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import ValidationError
@@ -52,7 +53,7 @@ async def list_outages(
     summary="I'm affected too",
 )
 async def confirm_outage(
-    outage_id: str, confirmation: ConfirmationIn, service: Service
+    outage_id: UUID, confirmation: ConfirmationIn, service: Service
 ) -> Outage:
     """Adds a report to an existing ongoing outage and returns the updated outage."""
     return await service.confirm_outage(outage_id, confirmation)
