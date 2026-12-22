@@ -1,6 +1,6 @@
 # OutageWatch Backend
 
-FastAPI app server on PostgreSQL + PostGIS, with Redis for rate limiting. Python 3.12+.
+FastAPI app server on PostgreSQL + PostGIS, with Redis for rate limiting and caching. Python 3.12+.
 
 ## Endpoints
 
@@ -13,6 +13,10 @@ FastAPI app server on PostgreSQL + PostGIS, with Redis for rate limiting. Python
 
 The two POST endpoints share a limit of 5 requests in any 10 minutes per IP address.
 Over that, they return 429 with a `Retry-After` header.
+
+`GET /outages` with a `bbox` is cached in Redis by map tile for up to 60 seconds. A new
+report or confirmation clears the tiles around it straight away. The server log shows
+the hit rate.
 
 Interactive docs are served at `/docs`.
 
@@ -27,6 +31,7 @@ app/
   api/             Routes (HTTP only) and dependency wiring
   services/        Business rules
   repositories/    Data access: an interface and its PostGIS implementation
+  cache/           Map tile grid and the Redis outage cache
   db/              Engine, sessions and table models
   redis_client.py  Redis connection
   seed.py          Development data
@@ -34,7 +39,7 @@ alembic/           Database migrations
 tests/             Unit tests
 ```
 
-Requests flow `api -> services -> repositories`. Each layer only knows the one below it.
+Requests flow `api -> services -> repositories` (and `cache`). Each layer only knows the one below it.
 
 ## Setup
 

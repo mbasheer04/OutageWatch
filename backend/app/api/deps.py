@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.cache.outage_cache import OutageCache
 from app.config import SUBMISSION_LIMIT, SUBMISSION_WINDOW_S
 from app.db.session import get_session
 from app.redis_client import redis_client
@@ -17,10 +18,12 @@ from app.services.rate_limiter import RateLimiter, client_id
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 
+outage_cache = OutageCache(redis_client)
+
 
 def get_outage_service(session: Session) -> OutageService:
     # Built per request, because each request gets its own database session.
-    return OutageService(SqlOutageRepository(session))
+    return OutageService(SqlOutageRepository(session), outage_cache)
 
 
 submission_limiter = RateLimiter(

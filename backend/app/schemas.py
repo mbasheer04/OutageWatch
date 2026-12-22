@@ -90,3 +90,6 @@ class BoundingBox(BaseModel):
     min_lat: Latitude
     max_lng: Longitude
     max_lat: Latitude
+
+    def contains(self, lat: float, lng: float) -> bool:
+        return self.min_lat <= lat <= self.max_lat and self.min_lng <= lng <= self.max_lng

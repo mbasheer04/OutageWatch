@@ -1,12 +1,14 @@
 """Business rules for outages and reports.
 
-Routes call this; this calls the repository. No HTTP, no SQL here.
+Routes call this; this calls the repository and the cache. No HTTP, no SQL here.
 """
 
 from collections.abc import Callable
 from datetime import UTC, datetime
 from uuid import UUID
 
+from app.cache.outage_cache import OutageCache
+from app.cache.tiles import Tile, area_of, tile_at, tiles_covering
 from app.config import SAME_SPOT_RADIUS_M
 from app.errors import OutageAlreadyRestored, OutageNotFound, TooFarFromOutage
 from app.repositories.outage_repository import OutageRepository
@@ -19,14 +21,42 @@ def utc_now() -> datetime:
 
 class OutageService:
     def __init__(
-        self, repository: OutageRepository, clock: Callable[[], datetime] = utc_now
+        self,
+        repository: OutageRepository,
+        cache: OutageCache,
+        clock: Callable[[], datetime] = utc_now,
     ) -> None:
         self._repository = repository
+        self._cache = cache
         self._clock = clock
 
     async def list_outages(self, bbox: BoundingBox | None) -> list[Outage]:
-        # Step 6: Redis cache-aside goes here, keyed by map tile.
-        return await self._repository.list_outages(bbox)
+        if bbox is None:
+            return await self._repository.list_outages(None)
+
+        # Cache-aside: use the tiles Redis has, and read the rest from Postgres.
+        tiles = tiles_covering(bbox)
+        by_tile = await self._cache.get(tiles)
+        missing = [tile for tile in tiles if tile not in by_tile]
+        if missing:
+            # One query for all of them. It can also return outages from tiles
+            # we already have, which are skipped.
+            loaded: dict[Tile, list[Outage]] = {tile: [] for tile in missing}
+            for outage in await self._repository.list_outages(area_of(missing)):
+                tile = tile_at(outage.lat, outage.lng, missing[0].z)
+                if tile in loaded:
+                    loaded[tile].append(outage)
+            await self._cache.put(loaded)
+            by_tile |= loaded
+
+        # Tiles stick out past the box, so trim to what was asked for.
+        outages = [
+            outage
+            for in_tile in by_tile.values()
+            for outage in in_tile
+            if bbox.contains(outage.lat, outage.lng)
+        ]
+        return sorted(outages, key=lambda outage: outage.started_at, reverse=True)
 
     async def submit_report(self, report: ReportIn) -> Outage:
         # The rate limit has already run by now (limit_submissions in api/deps.py).
@@ -34,7 +64,10 @@ class OutageService:
         # frontend cooldown) and, possibly, auto-attaching the report to an
         # ongoing outage that's very close.
         async with self._repository.transaction():
-            return await self._repository.create_community_outage(report, self._clock())
+            created = await self._repository.create_community_outage(report, self._clock())
+        # Only once it's committed, or a reader could cache the old data again.
+        await self._cache.clear_around(created.lat, created.lng)
+        return created
 
     async def confirm_outage(self, outage_id: UUID, confirmation: ConfirmationIn) -> Outage:
         # The checks and the write share one transaction with the outage locked,
@@ -50,4 +83,9 @@ class OutageService:
                 outage_id, confirmation.lat, confirmation.lng, SAME_SPOT_RADIUS_M
             ):
                 raise TooFarFromOutage("You're too far from this outage to confirm it")
-            return await self._repository.add_confirmation(outage_id, confirmation, self._clock())
+            updated = await self._repository.add_confirmation(
+                outage_id, confirmation, self._clock()
+            )
+        # The outage's own position: that's the tile it's cached in.
+        await self._cache.clear_around(updated.lat, updated.lng)
+        return updated

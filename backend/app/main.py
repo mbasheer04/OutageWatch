@@ -1,5 +1,6 @@
 """App entry point: builds the FastAPI app that Uvicorn serves."""
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -16,6 +17,10 @@ from app.config import CORS_ORIGINS
 from app.db.session import engine
 from app.errors import DomainError
 from app.redis_client import redis_client
+
+# Show our own info messages (e.g. cache hit rates), but only warnings from libraries.
+logging.basicConfig(format="%(levelname)s:     %(message)s")
+logging.getLogger("app").setLevel(logging.INFO)
 
 
 @asynccontextmanager
