@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import ValidationError
 
-from app.api.deps import get_outage_service
+from app.api.deps import get_outage_service, limit_submissions
 from app.schemas import BoundingBox, ConfirmationIn, Outage
 from app.services.outage_service import OutageService
 
@@ -51,6 +51,7 @@ async def list_outages(
     response_model=Outage,
     status_code=status.HTTP_201_CREATED,
     summary="I'm affected too",
+    dependencies=[Depends(limit_submissions)],
 )
 async def confirm_outage(
     outage_id: UUID, confirmation: ConfirmationIn, service: Service

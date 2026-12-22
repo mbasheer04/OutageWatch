@@ -7,12 +7,12 @@ import { COOLDOWN_RADIUS_M, REPORT_COOLDOWN_MS } from './config'
  * Remembers this browser's recent reports and confirmations in localStorage
  * and refuses another one near the same spot until the cooldown ends.
  *
- * BACKEND: this only stops honest double-taps. Clearing storage, a private
- * window or calling the API directly gets around it. Real enforcement belongs
- * in the API: a rate limiter (e.g. Redis, keyed by IP / device token / user)
- * plus a dedup check in Postgres (same submitter near the same point within
- * the window). The API should answer 429 with a Retry-After header, and this
- * module can then just display that.
+ * This only stops honest double-taps. Clearing storage, a private window or
+ * calling the API directly gets around it. The API does limit how many reports
+ * each IP address can send, but not repeats of the same spot.
+ *
+ * BACKEND: that needs a dedup check in Postgres (same submitter near the same
+ * point within the window). This module can then just display its answer.
  */
 
 const STORAGE_KEY = 'outagewatch.dev.recentSubmissions'

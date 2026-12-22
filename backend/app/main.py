@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -14,12 +15,14 @@ from app.api.deps import Session
 from app.config import CORS_ORIGINS
 from app.db.session import engine
 from app.errors import DomainError
+from app.redis_client import redis_client
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     yield
-    # Close pooled database connections on shutdown.
+    # Close pooled connections on shutdown.
+    await redis_client.aclose()
     await engine.dispose()
 
 
@@ -36,18 +39,25 @@ def create_app() -> FastAPI:
     @app.exception_handler(DomainError)
     async def handle_domain_error(_: Request, exc: DomainError) -> JSONResponse:
         # Same {"detail": ...} shape FastAPI uses for its own errors.
-        return JSONResponse(status_code=exc.status_code, content={"detail": exc.message})
+        return JSONResponse(
+            status_code=exc.status_code, content={"detail": exc.message}, headers=exc.headers
+        )
 
     @app.get("/health", tags=["health"])
     async def health(session: Session) -> dict[str, str]:
-        # Step 5: also ping Redis.
         try:
             await session.execute(text("SELECT 1"))
         except (SQLAlchemyError, OSError):
             raise HTTPException(
                 status.HTTP_503_SERVICE_UNAVAILABLE, "Database unavailable"
             ) from None
-        return {"status": "ok"}
+        # The API still works without Redis, so report it without failing.
+        try:
+            await redis_client.ping()
+            redis = "ok"
+        except (RedisError, OSError):
+            redis = "unavailable"
+        return {"status": "ok", "redis": redis}
 
     app.include_router(outages.router)
     app.include_router(reports.router)

@@ -10,6 +10,10 @@ from sqlalchemy import URL
 NEARBY_RADIUS_M = 1000
 MAX_NOTE_LENGTH = 280
 
+# Reports and confirmations share this limit, counted per IP address.
+SUBMISSION_LIMIT = 5
+SUBMISSION_WINDOW_S = 10 * 60
+
 # Origins allowed to call the API from a browser (the Vite dev server).
 CORS_ORIGINS = ["http://localhost:5173"]
 
@@ -27,6 +31,9 @@ class Settings(BaseSettings):
     postgres_db: str
     postgres_host: str = "127.0.0.1"
     postgres_port: int = 5433
+
+    redis_host: str = "127.0.0.1"
+    redis_port: int = 6379
 
     @property
     def database_url(self) -> URL:

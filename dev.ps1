@@ -1,4 +1,4 @@
-# Starts everything for local development: database, backend and frontend.
+# Starts everything for local development: database, Redis, backend and frontend.
 # The backend opens in its own window; the frontend runs in this one.
 
 $ErrorActionPreference = 'Stop'
@@ -11,10 +11,10 @@ if (-not (Test-Path $python)) {
     throw 'backend\.venv is missing. Follow the setup in backend\README.md first.'
 }
 
-# Does nothing if the database is already running. --wait holds until it's healthy.
+# Does nothing if the containers are already running. --wait holds until they're healthy.
 docker compose --project-directory $PSScriptRoot up -d --wait
 if ($LASTEXITCODE -ne 0) {
-    throw 'The database did not start. If Docker is not running, start it with: docker desktop start'
+    throw 'The database or Redis did not start. If Docker is not running, start it with: docker desktop start'
 }
 
 # Uses the virtual environment's Python directly, so there's no need to activate it.

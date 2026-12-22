@@ -29,7 +29,7 @@ class OutageService:
         return await self._repository.list_outages(bbox)
 
     async def submit_report(self, report: ReportIn) -> Outage:
-        # Step 5: the Redis rate limit runs before this (as a route dependency).
+        # The rate limit has already run by now (limit_submissions in api/deps.py).
         # Later: a per-submitter duplicate check (100 m / 10 min, matching the
         # frontend cooldown) and, possibly, auto-attaching the report to an
         # ongoing outage that's very close.
