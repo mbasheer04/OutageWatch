@@ -48,6 +48,27 @@ def compose(*args: str, env: dict[str, str] | None = None, check: bool = True, *
     )
 
 
+def start_environment(outages: int, cache: bool = True) -> None:
+    """Recreates every container and loads new data, so runs don't affect each other."""
+    print("Starting a fresh environment...")
+    try:
+        compose(
+            "up", "-d", "--build", "--force-recreate", "--wait",
+            env={"OUTAGE_CACHE_ENABLED": str(cache).lower()},
+        )
+        seed.fill(outages)
+        compose("exec", "-T", "redis", "redis-cli", "CONFIG", "RESETSTAT", stdout=subprocess.DEVNULL)
+    except subprocess.CalledProcessError:
+        sys.exit("The environment didn't start. Is Docker running?")
+
+
+def save_result(name: str, result: dict) -> None:
+    RESULTS.mkdir(exist_ok=True)
+    path = RESULTS / f"{name}-{datetime.now(UTC):%Y%m%d-%H%M%S}.json"
+    path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    print(f"Saved to {path.relative_to(HERE)}")
+
+
 class CpuMonitor(threading.Thread):
     """Records each container's CPU use every couple of seconds."""
 
@@ -204,18 +225,7 @@ def main() -> None:
     test = TESTS[args.test]
     cache = not args.no_cache
 
-    try:
-        print("Starting a fresh environment...")
-        compose(
-            "up", "-d", "--build", "--force-recreate", "--wait",
-            env={"OUTAGE_CACHE_ENABLED": str(cache).lower()},
-        )
-        seed.fill(args.outages)
-        compose("exec", "-T", "redis", "redis-cli", "CONFIG", "RESETSTAT", stdout=subprocess.DEVNULL)
-    except subprocess.CalledProcessError:
-        sys.exit("The environment didn't start. Is Docker running?")
-
-    RESULTS.mkdir(exist_ok=True)
+    start_environment(args.outages, cache)
     RAW_RESULT.unlink(missing_ok=True)
     cpu = CpuMonitor()
     cpu.start()
@@ -237,11 +247,10 @@ def main() -> None:
     raw = json.loads(RAW_RESULT.read_text("utf-8"))
     RAW_RESULT.unlink()
     steps = read_steps(raw, test["rates"], test["seconds"], cpu)
-    now = datetime.now(UTC)
     result = {
         "test": args.test,
         "version": args.version,
-        "ran_at": now.isoformat(timespec="seconds"),
+        "ran_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "outages": args.outages,
         "cache": cache,
         "write_share": test["write_share"],
@@ -251,10 +260,8 @@ def main() -> None:
         "steps": steps,
     }
     name = f"{args.version}-{args.test}-{args.outages}-{'cache' if cache else 'nocache'}"
-    path = RESULTS / f"{name}-{now:%Y%m%d-%H%M%S}.json"
-    path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print_report(result)
-    print(f"Saved to {path.relative_to(HERE)}")
+    save_result(name, result)
 
 
 if __name__ == "__main__":

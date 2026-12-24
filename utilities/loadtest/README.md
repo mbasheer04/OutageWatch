@@ -33,6 +33,25 @@ Options:
 Each run starts fresh containers, loads new data, runs k6, prints a table and saves
 it in `results/`. A test stops early once p95 passes 1 second.
 
+## Failure tests
+
+`chaos.py` sends light traffic, breaks one container for 20 seconds, then brings it
+back. Each run takes about 2 minutes:
+
+```powershell
+& $py chaos.py api --version v1
+& $py chaos.py redis --version v1
+& $py chaos.py db --version v1
+```
+
+It shows how many requests still worked, how long recovery took, and whether any
+confirmed reports were lost. Options:
+
+- `--freeze`: make the container hang instead of crash. Nothing refuses the connection,
+  so requests wait for a timeout
+- `--down 90`: stay broken for longer. Cached map areas expire after 60 seconds, so
+  they outlast a short database failure but not a long one
+
 ## How it works
 
 - `docker-compose.yml`: a separate copy of the system, with its own data and fixed limits
@@ -41,6 +60,7 @@ it in `results/`. A test stops early once p95 passes 1 second.
 - `scenario.js`: the simulated users. They open the app on London, jump to a city and
   pan around, asking for the same areas the real frontend would
 - `run.py`: runs all of it, and records CPU use to show the bottleneck
+- `chaos.py`: the failure tests
 
 | Service | Address | CPU | Memory |
 |---|---|---|---|
