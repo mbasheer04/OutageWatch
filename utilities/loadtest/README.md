@@ -33,6 +33,20 @@ $env:OUTAGE_CACHE_ENABLED = 'false'; docker compose up -d --wait
 Remove-Item Env:OUTAGE_CACHE_ENABLED   # back to normal, then run `up` again
 ```
 
+## Test data
+
+`seed.py` replaces everything in the load-test database with generated outages,
+clustered around the UK cities in `cities.json`. With the environment running, from
+this folder:
+
+```powershell
+..\..\backend\.venv\Scripts\python.exe seed.py 10000
+```
+
+Use 1000, 10000 and 100000 to see how the system copes as the data grows. About 20%
+of outages are ongoing and the rest were restored in the last 30 days. Seed again
+before each test that writes, so every run starts from the same data.
+
 ## Reading the results
 
 Everything runs on one machine, so use the numbers to compare versions, not to
