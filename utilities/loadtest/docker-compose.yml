@@ -1,0 +1,82 @@
+# A separate copy of the system for load testing. It has its own project name,
+# database and ports, so it never touches your development data.
+#
+# CPU and memory are capped so that results are repeatable, and so the load
+# generator has CPU left. Keep the limits the same when comparing versions.
+name: outagewatch-loadtest
+
+# Stops logs from a long test filling the disk.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "2"
+
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    cpus: 2
+    mem_limit: 1g
+    environment:
+      # Throwaway values: this only holds generated data, on this machine only.
+      POSTGRES_USER: loadtest
+      POSTGRES_PASSWORD: loadtest
+      POSTGRES_DB: loadtest
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U loadtest -d loadtest"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    cpus: 1
+    mem_limit: 256m
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+
+  api:
+    build: ../../backend
+    # One CPU: about what a single Python process can use anyway.
+    cpus: 1
+    mem_limit: 512m
+    command: ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+    environment:
+      POSTGRES_USER: loadtest
+      POSTGRES_PASSWORD: loadtest
+      POSTGRES_DB: loadtest
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      # Trust X-Forwarded-For from anyone, so the load generator can pretend to
+      # be many users, each with their own rate limit. Never do this in production:
+      # it would let anyone dodge the limit by making up an address.
+      FORWARDED_ALLOW_IPS: "*"
+      OUTAGE_CACHE_ENABLED: ${OUTAGE_CACHE_ENABLED:-true}
+    ports:
+      - "127.0.0.1:8100:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    logging: *logging
+
+volumes:
+  pgdata:

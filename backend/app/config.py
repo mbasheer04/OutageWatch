@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     redis_host: str = "127.0.0.1"
     redis_port: int = 6379
 
+    # Turned off only by load tests, to measure what the cache is worth.
+    outage_cache_enabled: bool = True
+
     @property
     def database_url(self) -> URL:
         # URL.create escapes special characters in the password.

@@ -1,6 +1,6 @@
 """Caches the outages in each map tile in Redis.
 
-If Redis is down, everything here acts like an empty cache, so reads fall
+If Redis is down or the cache is turned off, this acts like an empty cache, so reads fall
 through to Postgres.
 """
 
@@ -34,13 +34,16 @@ def _key(tile: Tile) -> str:
 class OutageCache:
     """One per process, so the hit rate it logs covers every request."""
 
-    def __init__(self, redis: Redis) -> None:
+    def __init__(self, redis: Redis, enabled: bool = True) -> None:
         self._redis = redis
+        self._enabled = enabled
         self._hits = 0
         self._lookups = 0
 
     async def get(self, tiles: list[Tile]) -> dict[Tile, list[Outage]]:
         """The tiles that are cached. A tile known to be empty is included as []."""
+        if not self._enabled:
+            return {}
         try:
             values = await self._redis.mget([_key(tile) for tile in tiles])
         except (RedisError, OSError):
@@ -58,6 +61,8 @@ class OutageCache:
         return found
 
     async def put(self, tiles: dict[Tile, list[Outage]]) -> None:
+        if not self._enabled:
+            return
         try:
             async with self._redis.pipeline(transaction=False) as pipe:
                 for tile, outages in tiles.items():
@@ -74,6 +79,8 @@ class OutageCache:
         request that read the database just before the commit could store its old
         result just after the delete, and hide the change until it expired.
         """
+        if not self._enabled:
+            return
         try:
             async with self._redis.pipeline(transaction=False) as pipe:
                 for z in range(MAX_ZOOM + 1):

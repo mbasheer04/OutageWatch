@@ -8,6 +8,7 @@ Map of power outages from official utility data and community reports.
 |---|---|
 | `frontend/` | React + TypeScript + Vite web app (Leaflet map) |
 | `backend/` | FastAPI app server (see `backend/README.md`) |
+| `utilities/loadtest/` | Load tests for comparing versions |
 | `docker-compose.yml` | Local PostgreSQL/PostGIS database and Redis |
 | `dev.ps1` | Starts everything for local development |
 

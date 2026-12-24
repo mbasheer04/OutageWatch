@@ -122,6 +122,19 @@ def test_a_new_report_shows_up_straight_away():
     asyncio.run(scenario())
 
 
+def test_reads_the_database_every_time_when_turned_off():
+    async def scenario():
+        inside = outage(51.5, -0.1)
+        repository = FakeRepository([inside])
+        cache = OutageCache(FakeRedis(), enabled=False)
+        service = OutageService(repository, cache, lambda: NOW)
+        assert await service.list_outages(LONDON) == [inside]
+        assert await service.list_outages(LONDON) == [inside]
+        assert repository.reads == 2
+
+    asyncio.run(scenario())
+
+
 def test_still_works_when_redis_is_down():
     async def scenario():
         inside = outage(51.5, -0.1)
