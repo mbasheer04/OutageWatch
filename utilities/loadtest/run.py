@@ -1,0 +1,261 @@
+"""Runs a load test against a fresh copy of the system and reports what it found.
+
+    python run.py baseline --version v1
+    python run.py ramp --version v1 --outages 100000 --no-cache
+
+Run it with the backend's virtual environment, with Docker running.
+"""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import seed
+
+HERE = Path(__file__).resolve().parent
+RESULTS = HERE / "results"
+RAW_RESULT = RESULTS / ".raw.json"
+PROJECT = "outagewatch-loadtest"
+
+# CPU limits in docker-compose.yml, to show usage as a share of what's allowed.
+CPU_LIMITS = {"api": 1, "db": 2, "redis": 1, "k6": 3}
+
+# These must match scenario.js.
+WARMUP_S = 10
+GAP_S = 5
+MAX_P95_MS = 200
+MAX_FAILED = 0.01
+MAX_DROPPED = 0.01
+
+RAMP = [2, 5, 10, 25, 50, 100, 200, 400, 800]
+TESTS = {
+    "baseline": {"rates": [2], "seconds": 120, "write_share": 0},
+    "ramp": {"rates": RAMP, "seconds": 30, "write_share": 0},
+    "mixed": {"rates": RAMP, "seconds": 30, "write_share": 0.05},
+}
+
+
+def compose(*args: str, env: dict[str, str] | None = None, check: bool = True, **kwargs: Any):
+    return subprocess.run(
+        ["docker", "compose", *args], cwd=HERE, env={**os.environ, **(env or {})}, check=check, **kwargs
+    )
+
+
+class CpuMonitor(threading.Thread):
+    """Records each container's CPU use every couple of seconds."""
+
+    def __init__(self) -> None:
+        super().__init__(daemon=True)
+        self.samples: list[tuple[float, dict[str, float]]] = []
+        self._stopping = threading.Event()
+
+    def run(self) -> None:
+        while not self._stopping.is_set():
+            # Takes a second or two, which also sets how often we sample.
+            output = subprocess.run(
+                ["docker", "stats", "--no-stream", "--format", "{{json .}}"],
+                capture_output=True,
+                text=True,
+            ).stdout
+            usage: dict[str, float] = {}
+            for line in output.splitlines():
+                container = json.loads(line)
+                name = container["Name"]
+                if not name.startswith(f"{PROJECT}-"):
+                    continue
+                service = name.removeprefix(f"{PROJECT}-").split("-")[0]
+                try:
+                    percent = float(container["CPUPerc"].rstrip("%"))
+                except ValueError:  # "--" while a container starts or stops
+                    continue
+                if service in CPU_LIMITS:
+                    usage[service] = percent / CPU_LIMITS[service]
+            self.samples.append((time.time(), usage))
+            self._stopping.wait(0.5)
+
+    def stop(self) -> None:
+        self._stopping.set()
+        self.join()
+
+    def average(self, start: float, end: float) -> dict[str, float]:
+        """Average use of each service between two times, as a % of its limit."""
+        during = [usage for at, usage in self.samples if start <= at <= end]
+        averages = {}
+        for service in CPU_LIMITS:
+            values = [usage[service] for usage in during if service in usage]
+            if values:
+                averages[service] = round(sum(values) / len(values))
+        return averages
+
+
+def cache_hit_rate() -> float | None:
+    """Share of Redis lookups that found something, since the counters were reset."""
+    output = compose(
+        "exec", "-T", "redis", "redis-cli", "INFO", "stats", capture_output=True, text=True
+    ).stdout
+    stats = dict(line.split(":", 1) for line in output.splitlines() if ":" in line)
+    hits, misses = int(stats["keyspace_hits"]), int(stats["keyspace_misses"])
+    return hits / (hits + misses) if hits + misses else None
+
+
+def read_steps(raw: dict, rates: list[int], seconds: int, cpu: CpuMonitor) -> list[dict]:
+    """One summary per load level that actually ran."""
+    metrics = raw["metrics"]
+    started_at = raw["setup_data"]["startedAt"] / 1000
+
+    def values(metric: str, step: str, kind: str = "") -> dict[str, float]:
+        tags = f"scenario:{step}" + (f",kind:{kind}" if kind else "")
+        return metrics.get(f"{metric}{{{tags}}}", {}).get("values", {})
+
+    steps = []
+    for i, rate in enumerate(rates):
+        name = f"rate_{rate}"
+        done = values("iterations", name).get("count", 0)
+        dropped = values("dropped_iterations", name).get("count", 0)
+        if done + dropped == 0:
+            break  # The test gave up before this step.
+        start = started_at + WARMUP_S + GAP_S + i * (seconds + GAP_S)
+        reads = values("http_req_duration", name, "read")
+        writes = values("http_req_duration", name, "write")
+        failed = values("http_req_failed", name).get("rate", 0)
+        size = values("response_kb", name)
+        dropped_share = dropped / (done + dropped)
+        steps.append(
+            {
+                "rate": rate,
+                "requests": values("http_reqs", name).get("count", 0),
+                "read_ms": {key: round(reads.get(key, 0), 1) for key in ("med", "p(95)", "p(99)")},
+                "write_ms": {key: round(writes.get(key, 0), 1) for key in ("med", "p(95)", "p(99)")},
+                "failed": round(failed, 4),
+                "dropped": round(dropped_share, 4),
+                "response_kb": {key: round(size.get(key, 0), 1) for key in ("med", "p(95)")},
+                # Skip the first seconds: each reading covers a little time before it.
+                "cpu_percent": cpu.average(start + 3, start + seconds),
+                "passed": reads.get("p(95)", 0) < MAX_P95_MS
+                and writes.get("p(95)", 0) < MAX_P95_MS
+                and failed < MAX_FAILED
+                and dropped_share < MAX_DROPPED,
+            }
+        )
+    return steps
+
+
+def capacity(steps: list[dict]) -> int:
+    """The highest load that passed, with every lower one passing too."""
+    best = 0
+    for step in steps:
+        if not step["passed"]:
+            break
+        best = step["rate"]
+    return best
+
+
+def print_report(result: dict) -> None:
+    steps = result["steps"]
+    print(f"\n{result['test']} | {result['version']} | {result['outages']:,} outages | "
+          f"cache {'on' if result['cache'] else 'off'}\n")
+    header = ("Actions/s", "Read p50", "p95", "p99", "Write p95", "Failed", "Dropped",
+              "KB p50", "API", "DB", "Redis", "Result")
+    rows = [header]
+    for step in steps:
+        cpu = step["cpu_percent"]
+        read = step["read_ms"]
+        rows.append((
+            str(step["rate"]),
+            *(f"{read[key]:.0f} ms" for key in ("med", "p(95)", "p(99)")),
+            f"{step['write_ms']['p(95)']:.0f} ms" if result["write_share"] else "-",
+            f"{step['failed']:.1%}",
+            f"{step['dropped']:.1%}",
+            f"{step['response_kb']['med']:.0f}",
+            *(f"{cpu[name]}%" if name in cpu else "-" for name in ("api", "db", "redis")),
+            "pass" if step["passed"] else "FAIL",
+        ))
+    widths = [max(len(row[i]) for row in rows) for i in range(len(header))]
+    for row in rows:
+        print("  ".join(cell.rjust(width) for cell, width in zip(row, widths, strict=True)))
+    print("\nAPI, DB and Redis are CPU use, as a share of each container's limit.")
+
+    if result["cache"] and result["redis_hit_rate"] is not None:
+        print(f"Redis hit rate: {result['redis_hit_rate']:.0%}")
+    if len(steps) > 1:
+        best = result["capacity"]
+        if all(step["passed"] for step in steps):
+            print(f"Capacity: at least {best} actions/s. Nothing failed, so test higher.")
+        else:
+            print(f"Capacity: {best} actions/s")
+    if any(step["cpu_percent"].get("k6", 0) > 85 for step in steps):
+        print("WARNING: k6 was short of CPU, so the slowest steps may be k6's fault.")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run a load test.")
+    parser.add_argument("test", choices=TESTS)
+    parser.add_argument("--version", required=True, help="label for the results, e.g. v1")
+    parser.add_argument("--outages", type=seed.positive, default=10_000)
+    parser.add_argument("--no-cache", action="store_true", help="turn off the Redis read cache")
+    args = parser.parse_args()
+    test = TESTS[args.test]
+    cache = not args.no_cache
+
+    try:
+        print("Starting a fresh environment...")
+        compose(
+            "up", "-d", "--build", "--force-recreate", "--wait",
+            env={"OUTAGE_CACHE_ENABLED": str(cache).lower()},
+        )
+        seed.fill(args.outages)
+        compose("exec", "-T", "redis", "redis-cli", "CONFIG", "RESETSTAT", stdout=subprocess.DEVNULL)
+    except subprocess.CalledProcessError:
+        sys.exit("The environment didn't start. Is Docker running?")
+
+    RESULTS.mkdir(exist_ok=True)
+    RAW_RESULT.unlink(missing_ok=True)
+    cpu = CpuMonitor()
+    cpu.start()
+    try:
+        k6 = compose(
+            "run", "--rm",
+            "-e", f"RATES={','.join(map(str, test['rates']))}",
+            "-e", f"STEP_SECONDS={test['seconds']}",
+            "-e", f"WRITE_SHARE={test['write_share']}",
+            "k6",
+            check=False,
+        )
+    finally:
+        cpu.stop()
+    # 99 means a target was missed, which is a result rather than an error.
+    if k6.returncode not in (0, 99) or not RAW_RESULT.exists():
+        sys.exit(f"k6 failed (exit code {k6.returncode}).")
+
+    raw = json.loads(RAW_RESULT.read_text("utf-8"))
+    RAW_RESULT.unlink()
+    steps = read_steps(raw, test["rates"], test["seconds"], cpu)
+    now = datetime.now(UTC)
+    result = {
+        "test": args.test,
+        "version": args.version,
+        "ran_at": now.isoformat(timespec="seconds"),
+        "outages": args.outages,
+        "cache": cache,
+        "write_share": test["write_share"],
+        "step_seconds": test["seconds"],
+        "capacity": capacity(steps),
+        "redis_hit_rate": cache_hit_rate(),
+        "steps": steps,
+    }
+    name = f"{args.version}-{args.test}-{args.outages}-{'cache' if cache else 'nocache'}"
+    path = RESULTS / f"{name}-{now:%Y%m%d-%H%M%S}.json"
+    path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    print_report(result)
+    print(f"Saved to {path.relative_to(HERE)}")
+
+
+if __name__ == "__main__":
+    main()

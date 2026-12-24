@@ -78,5 +78,14 @@ services:
       retries: 12
     logging: *logging
 
+  # The load generator. Only runs when run.py asks for it.
+  k6:
+    image: grafana/k6:1.8.3
+    profiles: [k6]
+    cpus: 3
+    command: ["run", "/loadtest/scenario.js"]
+    volumes:
+      - .:/loadtest
+
 volumes:
   pgdata:

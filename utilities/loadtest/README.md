@@ -8,44 +8,52 @@ compare versions (v1, v2...).
 A load level passes if p95 latency is under 200 ms and under 1% of requests fail.
 Capacity is the highest load that still passes.
 
-## Test environment
+## Running a test
 
-`docker-compose.yml` runs a separate copy of the system with its own data.
+With Docker running, from this folder in PowerShell:
+
+```powershell
+$py = '..\..\backend\.venv\Scripts\python.exe'
+& $py run.py baseline --version v1
+& $py run.py ramp --version v1
+& $py run.py mixed --version v1
+```
+
+| Test | What it does | Takes about |
+|---|---|---|
+| `baseline` | 2 map moves a second for 2 minutes | 2.5 minutes |
+| `ramp` | Map moves, from 2 to 800 a second in steps | 6 minutes, less if it fails early |
+| `mixed` | Like `ramp`, but 5% of actions report or confirm an outage | 6 minutes, less if it fails early |
+
+Options:
+
+- `--outages 100000`: how much data to test with (default 10,000)
+- `--no-cache`: turn off the Redis read cache
+
+Each run starts fresh containers, loads new data, runs k6, prints a table and saves
+it in `results/`. A test stops early once p95 passes 1 second.
+
+## How it works
+
+- `docker-compose.yml`: a separate copy of the system, with its own data and fixed limits
+- `seed.py`: generates outages around the UK cities in `cities.json`. About 20% are
+  ongoing and the rest were restored in the last 30 days
+- `scenario.js`: the simulated users. They open the app on London, jump to a city and
+  pan around, asking for the same areas the real frontend would
+- `run.py`: runs all of it, and records CPU use to show the bottleneck
 
 | Service | Address | CPU | Memory |
 |---|---|---|---|
 | API | `http://127.0.0.1:8100` | 1 | 512 MB |
 | PostGIS | `127.0.0.1:5434` | 2 | 1 GB |
 | Redis | not exposed | 1 | 256 MB |
+| k6 | not exposed | 3 | no limit |
 
-From this folder, in PowerShell:
-
-```powershell
-docker compose up -d --build --wait    # start
-docker compose down                    # stop, keeping the data
-docker compose down -v                 # stop and delete the data
-```
-
-To compare with the read cache off:
+The environment keeps running after a test. To stop it and delete its data:
 
 ```powershell
-$env:OUTAGE_CACHE_ENABLED = 'false'; docker compose up -d --wait
-Remove-Item Env:OUTAGE_CACHE_ENABLED   # back to normal, then run `up` again
+docker compose down -v
 ```
-
-## Test data
-
-`seed.py` replaces everything in the load-test database with generated outages,
-clustered around the UK cities in `cities.json`. With the environment running, from
-this folder:
-
-```powershell
-..\..\backend\.venv\Scripts\python.exe seed.py 10000
-```
-
-Use 1000, 10000 and 100000 to see how the system copes as the data grows. About 20%
-of outages are ongoing and the rest were restored in the last 30 days. Seed again
-before each test that writes, so every run starts from the same data.
 
 ## Reading the results
 

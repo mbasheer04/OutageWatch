@@ -165,11 +165,8 @@ def positive(value: str) -> int:
     return number
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Fill the load-test database.")
-    parser.add_argument("count", type=positive, help="how many outages, e.g. 1000, 10000, 100000")
-    count = parser.parse_args().count
-
+def fill(count: int) -> None:
+    """Replaces the load-test data, or exits with a message if it can't."""
     print(f"Generating {count:,} outages...")
     outages, reports = generate(count, datetime.now(UTC))
     try:
@@ -180,6 +177,12 @@ def main() -> None:
     except subprocess.CalledProcessError:
         sys.exit("The data was loaded, but Redis couldn't be cleared. Wait a minute before testing.")
     print(f"Done: {len(outages):,} outages and {len(reports):,} reports.")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Fill the load-test database.")
+    parser.add_argument("count", type=positive, help="how many outages, e.g. 1000, 10000, 100000")
+    fill(parser.parse_args().count)
 
 
 if __name__ == "__main__":
