@@ -1,0 +1,339 @@
+{
+  "test": "spike",
+  "version": "v1",
+  "ran_at": "2026-12-26T19:31:26+00:00",
+  "outages": 10000,
+  "cache": true,
+  "crowd_size": 200,
+  "redis_hit_rate": 0.9009666325866716,
+  "crowd": {
+    "requests": 800,
+    "read_ms": {
+      "med": 5000.3,
+      "p(95)": 5001.0,
+      "p(99)": 5001.2
+    },
+    "failed": 0.6663,
+    "passed": false
+  },
+  "normal": {
+    "requests": 869,
+    "read_ms": {
+      "med": 32.7,
+      "p(95)": 5000.6,
+      "p(99)": 5000.9
+    },
+    "failed": 0.2773,
+    "passed": false,
+    "dropped": 0.0344
+  },
+  "recovered_after_s": 40,
+  "windows": [
+    {
+      "at": -20,
+      "requests": 50,
+      "read_ms": {
+        "med": 16.8,
+        "p(95)": 40.7,
+        "p(99)": 96.0
+      },
+      "failed": 0,
+      "passed": true,
+      "cpu_percent": {
+        "api": 16,
+        "db": 4,
+        "redis": 2,
+        "k6": 1
+      }
+    },
+    {
+      "at": -15,
+      "requests": 50,
+      "read_ms": {
+        "med": 11.9,
+        "p(95)": 33.8,
+        "p(99)": 46.2
+      },
+      "failed": 0,
+      "passed": true,
+      "cpu_percent": {
+        "api": 19,
+        "db": 0,
+        "redis": 1,
+        "k6": 1
+      }
+    },
+    {
+      "at": -10,
+      "requests": 50,
+      "read_ms": {
+        "med": 11.4,
+        "p(95)": 42.0,
+        "p(99)": 74.4
+      },
+      "failed": 0,
+      "passed": true,
+      "cpu_percent": {
+        "api": 13,
+        "db": 1,
+        "redis": 2,
+        "k6": 1
+      }
+    },
+    {
+      "at": -5,
+      "requests": 50,
+      "read_ms": {
+        "med": 8.6,
+        "p(95)": 34.3,
+        "p(99)": 49.8
+      },
+      "failed": 0,
+      "passed": true,
+      "cpu_percent": {
+        "api": 18,
+        "db": 0,
+        "redis": 1,
+        "k6": 1
+      }
+    },
+    {
+      "at": 0,
+      "requests": 317,
+      "read_ms": {
+        "med": 1380.1,
+        "p(95)": 5000.9,
+        "p(99)": 5001.1
+      },
+      "failed": 0.2776,
+      "passed": false,
+      "cpu_percent": {
+        "api": 88,
+        "db": 3,
+        "redis": 8,
+        "k6": 3
+      }
+    },
+    {
+      "at": 5,
+      "requests": 182,
+      "read_ms": {
+        "med": 5000.0,
+        "p(95)": 5001.2,
+        "p(99)": 5001.4
+      },
+      "failed": 0.522,
+      "passed": false,
+      "cpu_percent": {
+        "api": 96,
+        "db": 2,
+        "redis": 2,
+        "k6": 2
+      }
+    },
+    {
+      "at": 10,
+      "requests": 198,
+      "read_ms": {
+        "med": 5000.4,
+        "p(95)": 5001.0,
+        "p(99)": 5001.1
+      },
+      "failed": 0.8939,
+      "passed": false,
+      "cpu_percent": {
+        "api": 97,
+        "db": 4,
+        "redis": 3,
+        "k6": 2
+      }
+    },
+    {
+      "at": 15,
+      "requests": 166,
+      "read_ms": {
+        "med": 5000.3,
+        "p(95)": 5001.0,
+        "p(99)": 5001.1
+      },
+      "failed": 0.9819,
+      "passed": false,
+      "cpu_percent": {
+        "api": 97,
+        "db": 3,
+        "redis": 2,
+        "k6": 2
+      }
+    },
+    {
+      "at": 20,
+      "requests": 120,
+      "read_ms": {
+        "med": 5000.4,
+        "p(95)": 5001.0,
+        "p(99)": 5001.1
+      },
+      "failed": 1,
+      "passed": false,
+      "cpu_percent": {
+        "api": 98,
+        "db": 3,
+        "redis": 3,
+        "k6": 1
+      }
+    },
+    {
+      "at": 25,
+      "requests": 87,
+      "read_ms": {
+        "med": 5000.3,
+        "p(95)": 5001.0,
+        "p(99)": 5001.1
+      },
+      "failed": 1,
+      "passed": false,
+      "cpu_percent": {
+        "api": 98,
+        "db": 5,
+        "redis": 1,
+        "k6": 1
+      }
+    },
+    {
+      "at": 30,
+      "requests": 49,
+      "read_ms": {
+        "med": 5000.0,
+        "p(95)": 5000.9,
+        "p(99)": 5000.9
+      },
+      "failed": 0.898,
+      "passed": false,
+      "cpu_percent": {
+        "api": 98,
+        "db": 3,
+        "redis": 3,
+        "k6": 1
+      }
+    },
+    {
+      "at": 35,
+      "requests": 50,
+      "read_ms": {
+        "med": 2472.1,
+        "p(95)": 4293.9,
+        "p(99)": 4533.1
+      },
+      "failed": 0,
+      "passed": false,
+      "cpu_percent": {
+        "api": 97,
+        "db": 2,
+        "redis": 3,
+        "k6": 1
+      }
+    },
+    {
+      "at": 40,
+      "requests": 50,
+      "read_ms": {
+        "med": 9.6,
+        "p(95)": 118.0,
+        "p(99)": 229.7
+      },
+      "failed": 0,
+      "passed": true,
+      "cpu_percent": {
+        "api": 25,
+        "db": 0,
+        "redis": 2,
+        "k6": 1
+      }
+    },
+    {
+      "at": 45,
+      "requests": 50,
+      "read_ms": {
+        "med": 7.7,
+        "p(95)": 33.6,
+        "p(99)": 41.6
+      },
+      "failed": 0,
+      "passed": true,
+      "cpu_percent": {
+        "api": 16,
+        "db": 1,
+        "redis": 1,
+        "k6": 1
+      }
+    },
+    {
+      "at": 50,
+      "requests": 50,
+      "read_ms": {
+        "med": 9.7,
+        "p(95)": 41.5,
+        "p(99)": 63.6
+      },
+      "failed": 0,
+      "passed": true,
+      "cpu_percent": {
+        "api": 11,
+        "db": 0,
+        "redis": 2,
+        "k6": 1
+      }
+    },
+    {
+      "at": 55,
+      "requests": 50,
+      "read_ms": {
+        "med": 7.7,
+        "p(95)": 33.3,
+        "p(99)": 34.3
+      },
+      "failed": 0,
+      "passed": true,
+      "cpu_percent": {
+        "api": 16,
+        "db": 1,
+        "redis": 1,
+        "k6": 1
+      }
+    },
+    {
+      "at": 60,
+      "requests": 50,
+      "read_ms": {
+        "med": 7.2,
+        "p(95)": 32.8,
+        "p(99)": 60.4
+      },
+      "failed": 0,
+      "passed": true,
+      "cpu_percent": {
+        "api": 13,
+        "db": 0,
+        "redis": 2,
+        "k6": 1
+      }
+    },
+    {
+      "at": 65,
+      "requests": 50,
+      "read_ms": {
+        "med": 8.9,
+        "p(95)": 34.6,
+        "p(99)": 42.0
+      },
+      "failed": 0,
+      "passed": true,
+      "cpu_percent": {
+        "api": 16,
+        "db": 1,
+        "redis": 1,
+        "k6": 1
+      }
+    }
+  ]
+}

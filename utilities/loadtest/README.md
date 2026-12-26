@@ -3,6 +3,8 @@
 Measures how the system behaves under load, to find what breaks first and to
 compare versions (v1, v2...).
 
+What we've learned so far is in [FINDINGS.md](FINDINGS.md).
+
 ## Targets
 
 A load level passes if p95 latency is under 200 ms and under 1% of requests fail.
