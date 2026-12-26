@@ -4,7 +4,7 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from geoalchemy2 import Geography
-from sqlalchemy import cast, func, or_, select
+from sqlalchemy import and_, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, AsyncSessionTransaction
 
 from app.db.models import OutageRow, ReportRow
@@ -47,14 +47,17 @@ class SqlOutageRepository:
         return self._session.begin()
 
     async def list_outages(
-        self, bbox: BoundingBox | None, restored_since: datetime
+        self, bbox: BoundingBox | None, restored_since: datetime, reported_since: datetime
     ) -> list[Outage]:
-        query = (
-            select(OutageRow)
-            # Only restored outages have a restored_at.
-            .where(or_(OutageRow.restored_at.is_(None), OutageRow.restored_at >= restored_since))
-            .order_by(OutageRow.started_at.desc())
+        still_shown = or_(
+            and_(OutageRow.status == "restored", OutageRow.restored_at >= restored_since),
+            and_(
+                OutageRow.status == "ongoing",
+                # Every report or confirmation updates last_updated_at.
+                or_(OutageRow.source == "official", OutageRow.last_updated_at >= reported_since),
+            ),
         )
+        query = select(OutageRow).where(still_shown).order_by(OutageRow.started_at.desc())
         if bbox is not None:
             area = func.ST_MakeEnvelope(
                 bbox.min_lng, bbox.min_lat, bbox.max_lng, bbox.max_lat, WGS84

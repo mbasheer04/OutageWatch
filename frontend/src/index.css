@@ -148,6 +148,13 @@ button {
   }
 }
 
+/* .leaflet-popup-content also sets paragraph margins, so match it to win. */
+.outage-popup .outage-popup__warning {
+  margin: 8px 0 0;
+  color: #9a3412;
+  font-weight: 600;
+}
+
 .outage-popup__note {
   margin: 8px 0 0;
   color: var(--text-muted);
@@ -169,8 +176,10 @@ button {
 }
 
 .map-legend__list {
+  /* Statuses down the first column, sources down the second. */
   display: grid;
-  grid-template-columns: repeat(2, auto);
+  grid-template-rows: repeat(3, auto);
+  grid-auto-flow: column;
   gap: 4px 16px;
   margin: 0;
   padding: 0;

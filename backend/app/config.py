@@ -16,6 +16,11 @@ MAX_NOTE_LENGTH = 280
 # responses would keep growing forever.
 SHOW_RESTORED_FOR = timedelta(hours=24)
 
+# Nothing tells us when a community outage is over, so take it off the map this long
+# after its last report. The frontend shows it as "possibly ongoing" before that
+# (outages/displayStatus.ts).
+SHOW_UNRESTORED_REPORTS_FOR = timedelta(days=7)
+
 # Reports and confirmations share this limit, counted per IP address.
 SUBMISSION_LIMIT = 5
 SUBMISSION_WINDOW_S = 10 * 60

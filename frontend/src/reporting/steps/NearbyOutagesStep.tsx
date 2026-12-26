@@ -1,5 +1,6 @@
 import { formatDistance } from '../../lib/geo'
-import { SOURCE_LABEL } from '../../outages/markerStyle'
+import { displayStatusOf } from '../../outages/displayStatus'
+import { SOURCE_LABEL, STATUS_LABEL } from '../../outages/markerStyle'
 import type { NearbyOutage } from '../findNearbyOutages'
 
 type NearbyOutagesStepProps = {
@@ -40,6 +41,8 @@ export function NearbyOutagesStep({
               <div className="report-panel__detail">
                 {SOURCE_LABEL[outage.source]} · {formatDistance(distanceM)} ·{' '}
                 {outage.reportCount} {outage.reportCount === 1 ? 'Report' : 'Reports'}
+                {displayStatusOf(outage) === 'possiblyOngoing' &&
+                  ` · ${STATUS_LABEL.possiblyOngoing}`}
               </div>
             </div>
             <button

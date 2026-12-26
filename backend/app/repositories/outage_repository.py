@@ -18,11 +18,12 @@ class OutageRepository(Protocol):
         ...
 
     async def list_outages(
-        self, bbox: BoundingBox | None, restored_since: datetime
+        self, bbox: BoundingBox | None, restored_since: datetime, reported_since: datetime
     ) -> list[Outage]:
         """Outages inside the box, or everywhere when bbox is None.
 
-        Includes every ongoing outage, but only those restored since the given time.
+        Leaves out outages restored before restored_since, and ongoing community
+        outages last reported before reported_since.
         """
         ...
 

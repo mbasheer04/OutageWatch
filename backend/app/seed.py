@@ -1,11 +1,12 @@
-"""Development data: five London outages.
+"""Development data: six London outages.
 
-Covers official vs community, ongoing vs restored, with and without an ETA.
-A script (python -m app.seed). Safe to repeat: existing rows are left alone.
+Covers official vs community, every status the map shows, with and without an ETA.
+Dates are relative to now, so run it again (python -m app.seed) when the examples get
+too old to show. That only moves their dates: your own reports are left alone.
 """
 
 import asyncio
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import NAMESPACE_URL, UUID, uuid5
 
@@ -20,8 +21,11 @@ def _id(name: str) -> UUID:
     return uuid5(NAMESPACE_URL, f"outagewatch/seed/{name}")
 
 
-def _t(iso: str) -> datetime:
-    return datetime.fromisoformat(iso)
+NOW = datetime.now(UTC)
+
+
+def _ago(hours: float) -> datetime:
+    return NOW - timedelta(hours=hours)
 
 
 OUTAGES: list[dict[str, Any]] = [
@@ -32,11 +36,25 @@ OUTAGES: list[dict[str, Any]] = [
         "source": "community",
         "status": "ongoing",
         "area_label": "Southwark, London",
-        "started_at": _t("2026-11-30T16:40:00Z"),
-        "last_updated_at": _t("2026-11-30T17:10:00Z"),
+        "started_at": _ago(3),
+        "last_updated_at": _ago(1),
         "estimated_restore_at": None,
         "restored_at": None,
         "report_count": 3,
+    },
+    {
+        # No reports for over a day, so the map shows it as possibly ongoing.
+        "id": _id("lon-greenwich"),
+        "lat": 51.4826,
+        "lng": -0.0077,
+        "source": "community",
+        "status": "ongoing",
+        "area_label": "Greenwich, London",
+        "started_at": _ago(52),
+        "last_updated_at": _ago(48),
+        "estimated_restore_at": None,
+        "restored_at": None,
+        "report_count": 2,
     },
     {
         "id": _id("lon-camden"),
@@ -45,9 +63,9 @@ OUTAGES: list[dict[str, Any]] = [
         "source": "official",
         "status": "ongoing",
         "area_label": "Camden Town, London",
-        "started_at": _t("2026-11-30T14:20:00Z"),
-        "last_updated_at": _t("2026-11-30T18:05:00Z"),
-        "estimated_restore_at": _t("2026-11-30T22:00:00Z"),
+        "started_at": _ago(5),
+        "last_updated_at": _ago(1.5),
+        "estimated_restore_at": NOW + timedelta(hours=3),
         "restored_at": None,
         "report_count": 2,
     },
@@ -58,8 +76,8 @@ OUTAGES: list[dict[str, Any]] = [
         "source": "official",
         "status": "ongoing",
         "area_label": "Canary Wharf, London",
-        "started_at": _t("2026-11-30T19:05:00Z"),
-        "last_updated_at": _t("2026-11-30T19:30:00Z"),
+        "started_at": _ago(2),
+        "last_updated_at": _ago(0.5),
         "estimated_restore_at": None,
         "restored_at": None,
         "report_count": 0,
@@ -71,10 +89,10 @@ OUTAGES: list[dict[str, Any]] = [
         "source": "official",
         "status": "restored",
         "area_label": "Brixton, London",
-        "started_at": _t("2026-11-29T02:00:00Z"),
-        "last_updated_at": _t("2026-11-29T08:45:00Z"),
+        "started_at": _ago(10),
+        "last_updated_at": _ago(3.5),
         "estimated_restore_at": None,
-        "restored_at": _t("2026-11-29T08:32:00Z"),
+        "restored_at": _ago(4),
         "report_count": 0,
     },
     {
@@ -84,10 +102,10 @@ OUTAGES: list[dict[str, Any]] = [
         "source": "community",
         "status": "restored",
         "area_label": "Hackney, London",
-        "started_at": _t("2026-11-28T20:00:00Z"),
-        "last_updated_at": _t("2026-11-29T03:20:00Z"),
+        "started_at": _ago(14),
+        "last_updated_at": _ago(6.5),
         "estimated_restore_at": None,
-        "restored_at": _t("2026-11-29T03:12:00Z"),
+        "restored_at": _ago(7),
         "report_count": 5,
     },
 ]
@@ -109,11 +127,23 @@ REPORTS: list[dict[str, Any]] = [
 
 
 async def seed() -> None:
+    outages = insert(OutageRow).values(OUTAGES)
+    reports = insert(ReportRow).values(REPORTS)
+    # Leave report_count as it is: it includes any confirmations you've added.
+    dates = ("started_at", "last_updated_at", "estimated_restore_at", "restored_at")
     async with SessionFactory.begin() as session:
-        await session.execute(insert(OutageRow).values(OUTAGES).on_conflict_do_nothing())
-        await session.execute(insert(ReportRow).values(REPORTS).on_conflict_do_nothing())
+        await session.execute(
+            outages.on_conflict_do_update(
+                index_elements=["id"], set_={name: outages.excluded[name] for name in dates}
+            )
+        )
+        await session.execute(
+            reports.on_conflict_do_update(
+                index_elements=["id"], set_={"created_at": reports.excluded.created_at}
+            )
+        )
     await engine.dispose()
-    print(f"Seeded {len(OUTAGES)} outages and {len(REPORTS)} reports (existing rows kept).")
+    print(f"Seeded {len(OUTAGES)} outages and {len(REPORTS)} reports, dated relative to now.")
 
 
 if __name__ == "__main__":

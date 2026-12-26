@@ -9,7 +9,7 @@ from uuid import UUID
 
 from app.cache.outage_cache import OutageCache
 from app.cache.tiles import Tile, area_of, tile_at, tiles_covering
-from app.config import SAME_SPOT_RADIUS_M, SHOW_RESTORED_FOR
+from app.config import SAME_SPOT_RADIUS_M, SHOW_RESTORED_FOR, SHOW_UNRESTORED_REPORTS_FOR
 from app.errors import OutageAlreadyRestored, OutageNotFound, TooFarFromOutage
 from app.repositories.outage_repository import OutageRepository
 from app.schemas import (
@@ -43,9 +43,8 @@ class OutageService:
         Covers whole tiles, so it includes some outages just outside the box. That
         way cached tiles are sent as they are, without Python having to unpack them.
         """
-        restored_since = self._clock() - SHOW_RESTORED_FOR
         if bbox is None:
-            return outages_to_json(await self._repository.list_outages(None, restored_since))
+            return outages_to_json(await self._read_outages(None))
 
         # Cache-aside: use the tiles Redis has, and read the rest from Postgres.
         tiles = tiles_covering(bbox)
@@ -55,7 +54,7 @@ class OutageService:
             # One query for all of them. It can also return outages from tiles
             # we already have, which are skipped.
             loaded: dict[Tile, list[Outage]] = {tile: [] for tile in missing}
-            for outage in await self._repository.list_outages(area_of(missing), restored_since):
+            for outage in await self._read_outages(area_of(missing)):
                 tile = tile_at(outage.lat, outage.lng, missing[0].z)
                 if tile in loaded:
                     loaded[tile].append(outage)
@@ -63,6 +62,15 @@ class OutageService:
             await self._cache.put(as_json)
             by_tile |= as_json
         return join_json_lists(by_tile.values())
+
+    async def _read_outages(self, bbox: BoundingBox | None) -> list[Outage]:
+        """The outages still recent enough to show, from the database."""
+        now = self._clock()
+        return await self._repository.list_outages(
+            bbox,
+            restored_since=now - SHOW_RESTORED_FOR,
+            reported_since=now - SHOW_UNRESTORED_REPORTS_FOR,
+        )
 
     async def submit_report(self, report: ReportIn) -> Outage:
         # The rate limit has already run by now (limit_submissions in api/deps.py).

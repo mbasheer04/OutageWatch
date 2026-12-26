@@ -1,8 +1,14 @@
-import { MARKER_RADIUS, markerPathOptions, STATUS_COLOR } from '../outages/markerStyle'
-import type { Outage, OutageSource } from '../outages/types'
+import type { DisplayStatus } from '../outages/displayStatus'
+import {
+  MARKER_RADIUS,
+  markerPathOptions,
+  STATUS_COLOR,
+  STATUS_LABEL,
+} from '../outages/markerStyle'
+import type { OutageSource } from '../outages/types'
 
 /** A small SVG copy of a map marker, drawn with the same style as the map. */
-function Swatch({ status, source }: { status: Outage['status']; source: OutageSource }) {
+function Swatch({ status, source }: { status: DisplayStatus; source: OutageSource }) {
   const style = markerPathOptions(status, source)
   const size = MARKER_RADIUS * 2 + 6
   return (
@@ -21,8 +27,13 @@ function Swatch({ status, source }: { status: Outage['status']; source: OutageSo
   )
 }
 
-function Dot({ status }: { status: Outage['status'] }) {
-  return <span className="map-legend__dot" style={{ background: STATUS_COLOR[status] }} />
+function StatusItem({ status }: { status: DisplayStatus }) {
+  return (
+    <li>
+      <span className="map-legend__dot" style={{ background: STATUS_COLOR[status] }} />{' '}
+      {STATUS_LABEL[status]}
+    </li>
+  )
 }
 
 /** Explains marker colours (status) and shapes (source). */
@@ -30,12 +41,9 @@ export function MapLegend() {
   return (
     <aside className="map-legend" aria-label="Map Legend">
       <ul className="map-legend__list">
-        <li>
-          <Dot status="ongoing" /> Ongoing
-        </li>
-        <li>
-          <Dot status="restored" /> Restored
-        </li>
+        <StatusItem status="ongoing" />
+        <StatusItem status="possiblyOngoing" />
+        <StatusItem status="restored" />
         <li>
           <Swatch status="ongoing" source="official" /> Official Data
         </li>

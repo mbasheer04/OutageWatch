@@ -18,7 +18,8 @@ Over that, they return 429 with a `Retry-After` header.
 Both also take an optional `id`, a UUID made by the client. Sending the same `id` again
 returns the outage it was already saved to instead of saving it twice, so retrying is safe.
 
-`GET /outages` leaves out outages restored more than 24 hours ago. They stay in the database.
+`GET /outages` leaves out outages restored more than 24 hours ago, and ongoing community
+outages with no new report for 7 days. They stay in the database.
 
 `GET /outages` with a `bbox` is cached in Redis by map tile for up to 60 seconds. Tiles are
 stored as JSON and sent whole, so the response can include outages just outside the `bbox`,

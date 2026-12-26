@@ -1,5 +1,6 @@
 import { CircleMarker, Popup } from 'react-leaflet'
 import { formatDateTime, formatOptionalDateTime } from '../lib/time'
+import { displayStatusOf } from './displayStatus'
 import { MARKER_RADIUS, markerPathOptions, STATUS_LABEL } from './markerStyle'
 import type { Outage } from './types'
 
@@ -13,12 +14,13 @@ function people(count: number): string {
 
 export function OutageMarker({ outage }: OutageMarkerProps) {
   const isCommunity = outage.source === 'community'
+  const status = displayStatusOf(outage)
 
   return (
     <CircleMarker
       center={[outage.lat, outage.lng]}
       radius={MARKER_RADIUS}
-      pathOptions={markerPathOptions(outage.status, outage.source)}
+      pathOptions={markerPathOptions(status, outage.source)}
     >
       <Popup>
         <div className="outage-popup">
@@ -32,7 +34,7 @@ export function OutageMarker({ outage }: OutageMarkerProps) {
           </div>
           <dl className="outage-popup__details">
             <dt>Status</dt>
-            <dd>{STATUS_LABEL[outage.status]}</dd>
+            <dd>{STATUS_LABEL[status]}</dd>
             <dt>Started</dt>
             <dd>{formatDateTime(outage.startedAt)}</dd>
             {outage.status === 'ongoing' ? (
@@ -55,6 +57,11 @@ export function OutageMarker({ outage }: OutageMarkerProps) {
             <dt>Last Updated</dt>
             <dd>{formatDateTime(outage.lastUpdatedAt)}</dd>
           </dl>
+          {status === 'possiblyOngoing' && (
+            <p className="outage-popup__warning">
+              No one has reported this in the last 24 hours. The power may be back on.
+            </p>
+          )}
           {isCommunity && (
             <p className="outage-popup__note">
               Reported by people nearby. Not confirmed by the utility.

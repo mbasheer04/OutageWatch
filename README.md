@@ -36,7 +36,7 @@ The frontend runs in that window (Ctrl+C stops it), and the rest runs in Docker:
 # Follow the API logs
 docker compose -f docker-compose.yml -f docker-compose.app.yml logs -f api1 api2
 
-# Add the example outages (safe to repeat)
+# Add the example outages, or bring their dates up to date
 docker compose -f docker-compose.yml -f docker-compose.app.yml exec api1 python -m app.seed
 
 # Stop everything in Docker

@@ -71,16 +71,18 @@ class FakeRepository:
         self.outages = outages
         self.reads = 0
         self.restored_since: datetime | None = None
+        self.reported_since: datetime | None = None
 
     @asynccontextmanager
     async def transaction(self):
         yield
 
     async def list_outages(
-        self, bbox: BoundingBox | None, restored_since: datetime
+        self, bbox: BoundingBox | None, restored_since: datetime, reported_since: datetime
     ) -> list[OngoingOutage]:
         self.reads += 1
         self.restored_since = restored_since
+        self.reported_since = reported_since
         return [o for o in self.outages if bbox is None or bbox.contains(o.lat, o.lng)]
 
     async def get_outage_for_report(self, report_id: UUID) -> OngoingOutage | None:
@@ -133,12 +135,13 @@ def test_includes_outages_just_outside_the_box():
     asyncio.run(scenario())
 
 
-def test_asks_only_for_outages_restored_in_the_last_day():
+def test_asks_only_for_outages_recent_enough_to_show():
     async def scenario():
         for bbox in (LONDON, None):
             service, repository = setup()
             await service.list_outages(bbox)
             assert repository.restored_since == NOW - timedelta(hours=24)
+            assert repository.reported_since == NOW - timedelta(days=7)
 
     asyncio.run(scenario())
 

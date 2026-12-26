@@ -1,14 +1,17 @@
 import type { PathOptions } from 'leaflet'
-import type { Outage, OutageSource } from './types'
+import type { DisplayStatus } from './displayStatus'
+import type { OutageSource } from './types'
 
 /** Colour shows the status. */
-export const STATUS_COLOR: Record<Outage['status'], string> = {
+export const STATUS_COLOR: Record<DisplayStatus, string> = {
   ongoing: '#dc2626',
+  possiblyOngoing: '#f97316',
   restored: '#16a34a',
 }
 
-export const STATUS_LABEL: Record<Outage['status'], string> = {
+export const STATUS_LABEL: Record<DisplayStatus, string> = {
   ongoing: 'Ongoing',
+  possiblyOngoing: 'Possibly Ongoing',
   restored: 'Restored',
 }
 
@@ -25,7 +28,7 @@ export const MARKER_RADIUS = 8
  * confirmed utility data.
  */
 export function markerPathOptions(
-  status: Outage['status'],
+  status: DisplayStatus,
   source: OutageSource,
 ): PathOptions {
   const color = STATUS_COLOR[status]
