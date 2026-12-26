@@ -17,8 +17,13 @@ class OutageRepository(Protocol):
         """Everything inside commits together, or rolls back if anything raises."""
         ...
 
-    async def list_outages(self, bbox: BoundingBox | None) -> list[Outage]:
-        """Outages inside the box, or all of them when bbox is None."""
+    async def list_outages(
+        self, bbox: BoundingBox | None, restored_since: datetime
+    ) -> list[Outage]:
+        """Outages inside the box, or everywhere when bbox is None.
+
+        Includes every ongoing outage, but only those restored since the given time.
+        """
         ...
 
     async def get_outage_for_update(self, outage_id: UUID) -> Outage | None:

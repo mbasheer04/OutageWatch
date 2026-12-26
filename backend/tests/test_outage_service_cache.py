@@ -2,7 +2,7 @@
 
 import asyncio
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from redis.exceptions import ConnectionError as RedisConnectionError
@@ -69,13 +69,17 @@ class FakeRepository:
     def __init__(self, outages: list[OngoingOutage]) -> None:
         self.outages = outages
         self.reads = 0
+        self.restored_since: datetime | None = None
 
     @asynccontextmanager
     async def transaction(self):
         yield
 
-    async def list_outages(self, bbox: BoundingBox | None) -> list[OngoingOutage]:
+    async def list_outages(
+        self, bbox: BoundingBox | None, restored_since: datetime
+    ) -> list[OngoingOutage]:
         self.reads += 1
+        self.restored_since = restored_since
         return [o for o in self.outages if bbox is None or bbox.contains(o.lat, o.lng)]
 
     async def get_outage_for_report(self, report_id: UUID) -> OngoingOutage | None:
@@ -107,6 +111,16 @@ def test_leaves_out_outages_in_the_same_tile_but_outside_the_box():
     async def scenario():
         service, _ = setup(outage(51.5, 0.2001))
         assert await service.list_outages(LONDON) == []
+
+    asyncio.run(scenario())
+
+
+def test_asks_only_for_outages_restored_in_the_last_day():
+    async def scenario():
+        for bbox in (LONDON, None):
+            service, repository = setup()
+            await service.list_outages(bbox)
+            assert repository.restored_since == NOW - timedelta(hours=24)
 
     asyncio.run(scenario())
 

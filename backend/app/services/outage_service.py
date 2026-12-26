@@ -9,7 +9,7 @@ from uuid import UUID
 
 from app.cache.outage_cache import OutageCache
 from app.cache.tiles import Tile, area_of, tile_at, tiles_covering
-from app.config import SAME_SPOT_RADIUS_M
+from app.config import SAME_SPOT_RADIUS_M, SHOW_RESTORED_FOR
 from app.errors import OutageAlreadyRestored, OutageNotFound, TooFarFromOutage
 from app.repositories.outage_repository import OutageRepository
 from app.schemas import BoundingBox, ConfirmationIn, Outage, ReportIn
@@ -31,8 +31,9 @@ class OutageService:
         self._clock = clock
 
     async def list_outages(self, bbox: BoundingBox | None) -> list[Outage]:
+        restored_since = self._clock() - SHOW_RESTORED_FOR
         if bbox is None:
-            return await self._repository.list_outages(None)
+            return await self._repository.list_outages(None, restored_since)
 
         # Cache-aside: use the tiles Redis has, and read the rest from Postgres.
         tiles = tiles_covering(bbox)
@@ -42,7 +43,7 @@ class OutageService:
             # One query for all of them. It can also return outages from tiles
             # we already have, which are skipped.
             loaded: dict[Tile, list[Outage]] = {tile: [] for tile in missing}
-            for outage in await self._repository.list_outages(area_of(missing)):
+            for outage in await self._repository.list_outages(area_of(missing), restored_since):
                 tile = tile_at(outage.lat, outage.lng, missing[0].z)
                 if tile in loaded:
                     loaded[tile].append(outage)

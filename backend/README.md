@@ -6,7 +6,7 @@ FastAPI app server on PostgreSQL + PostGIS, with Redis for rate limiting and cac
 
 | Method | Path | What it does |
 |---|---|---|
-| GET | `/outages?bbox=minLng,minLat,maxLng,maxLat` | Outages in the map area (all if `bbox` is omitted) |
+| GET | `/outages?bbox=minLng,minLat,maxLng,maxLat` | Outages in the map area (everywhere if `bbox` is omitted) |
 | POST | `/reports` | New community outage at the user's location |
 | POST | `/outages/{id}/confirmations` | "I'm affected too" on an existing outage |
 | GET | `/health` | Checks the app can reach the database (503 if not), and shows whether Redis is up |
@@ -17,6 +17,8 @@ Over that, they return 429 with a `Retry-After` header.
 
 Both also take an optional `id`, a UUID made by the client. Sending the same `id` again
 returns the outage it was already saved to instead of saving it twice, so retrying is safe.
+
+`GET /outages` leaves out outages restored more than 24 hours ago. They stay in the database.
 
 `GET /outages` with a `bbox` is cached in Redis by map tile for up to 60 seconds. A new
 report or confirmation clears the tiles around it straight away. The server log shows

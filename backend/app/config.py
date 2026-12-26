@@ -1,5 +1,6 @@
 """App-wide settings: fixed business rules, plus values from the environment."""
 
+from datetime import timedelta
 from functools import lru_cache
 from pathlib import Path
 
@@ -10,6 +11,10 @@ from sqlalchemy import URL
 # How close someone must be to an outage to confirm it.
 SAME_SPOT_RADIUS_M = 25
 MAX_NOTE_LENGTH = 280
+
+# How long an outage stays on the map after it's restored. Without a limit, map
+# responses would keep growing forever.
+SHOW_RESTORED_FOR = timedelta(hours=24)
 
 # Reports and confirmations share this limit, counted per IP address.
 SUBMISSION_LIMIT = 5
