@@ -50,6 +50,8 @@ back. Each run takes about 2 minutes:
 & $py chaos.py db --version v1
 ```
 
+`api` breaks one of the two API servers. In v1 there was only one.
+
 It shows how many requests still worked, how long recovery took, and whether any
 confirmed reports were lost. Options:
 
@@ -71,7 +73,7 @@ confirmed reports were lost. Options:
 | Service | Address | CPU | Memory |
 |---|---|---|---|
 | Load balancer | `http://127.0.0.1:8100` | 1 | 128 MB |
-| API | not exposed | 1 | 512 MB |
+| API, two servers | not exposed | 1 each | 512 MB each |
 | PostGIS | `127.0.0.1:5434` | 2 | 1 GB |
 | Redis | not exposed | 1 | 256 MB |
 | k6 | not exposed | 3 | no limit |

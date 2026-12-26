@@ -26,7 +26,7 @@ RAW_RESULT = RESULTS / ".raw.json"
 PROJECT = "outagewatch-loadtest"
 
 # CPU limits in docker-compose.yml, to show usage as a share of what's allowed.
-CPU_LIMITS = {"lb": 1, "api": 1, "db": 2, "redis": 1, "k6": 3}
+CPU_LIMITS = {"lb": 1, "api1": 1, "api2": 1, "db": 2, "redis": 1, "k6": 3}
 
 # These must match scenario.js.
 WARMUP_S = 10
@@ -63,7 +63,7 @@ def start_environment(outages: int, cache: bool = True) -> None:
     print("Starting a fresh environment...")
     try:
         compose(
-            "up", "-d", "--build", "--force-recreate", "--wait",
+            "up", "-d", "--build", "--force-recreate", "--remove-orphans", "--wait",
             env={"OUTAGE_CACHE_ENABLED": str(cache).lower()},
         )
         seed.fill(outages)
@@ -211,7 +211,7 @@ def print_report(result: dict) -> None:
     print(f"\n{result['test']} | {result['version']} | {result['outages']:,} outages | "
           f"cache {'on' if result['cache'] else 'off'}\n")
     header = ("Actions/s", "Read p50", "p95", "p99", "Write p95", "Failed", "Dropped",
-              "KB p50", "LB", "API", "DB", "Redis", "Result")
+              "KB p50", "LB", "API 1", "API 2", "DB", "Redis", "Result")
     rows = [header]
     for step in steps:
         cpu = step["cpu_percent"]
@@ -223,13 +223,13 @@ def print_report(result: dict) -> None:
             f"{step['failed']:.1%}",
             f"{step['dropped']:.1%}",
             f"{step['response_kb']['med']:.0f}",
-            *(f"{cpu[name]}%" if name in cpu else "-" for name in ("lb", "api", "db", "redis")),
+            *(f"{cpu[name]}%" if name in cpu else "-" for name in ("lb", "api1", "api2", "db", "redis")),
             "pass" if step["passed"] else "FAIL",
         ))
     widths = [max(len(row[i]) for row in rows) for i in range(len(header))]
     for row in rows:
         print("  ".join(cell.rjust(width) for cell, width in zip(row, widths, strict=True)))
-    print("\nLB (load balancer), API, DB and Redis are CPU use, as a share of each container's limit.")
+    print("\nLB (load balancer), API 1, API 2, DB and Redis are CPU use, as a share of each container's limit.")
 
     if result["cache"] and result["redis_hit_rate"] is not None:
         print(f"Redis hit rate: {result['redis_hit_rate']:.0%}")
@@ -288,7 +288,7 @@ def print_spike(result: dict) -> None:
     print(f"\nspike | {result['version']} | {result['crowd_size']:,} people arriving within "
           f"{SPIKE['ARRIVE_WITHIN_SECONDS']} s | {result['outages']:,} outages | "
           f"cache {'on' if result['cache'] else 'off'}\n")
-    rows = [("Time", "Requests", "p50", "p95", "Failed", "LB", "API", "DB", "Redis", "Result")]
+    rows = [("Time", "Requests", "p50", "p95", "Failed", "LB", "API 1", "API 2", "DB", "Redis", "Result")]
     for window in result["windows"]:
         cpu, read = window["cpu_percent"], window["read_ms"]
         rows.append((
@@ -297,7 +297,7 @@ def print_spike(result: dict) -> None:
             f"{read['med']:.0f} ms",
             f"{read['p(95)']:.0f} ms",
             f"{window['failed']:.1%}",
-            *(f"{cpu[name]}%" if name in cpu else "-" for name in ("lb", "api", "db", "redis")),
+            *(f"{cpu[name]}%" if name in cpu else "-" for name in ("lb", "api1", "api2", "db", "redis")),
             "pass" if window["passed"] else "FAIL",
         ))
     widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]))]

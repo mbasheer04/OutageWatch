@@ -33,6 +33,9 @@ AFTER_S = 40
 CHECKS_PER_S = 4
 TIMEOUT_S = 5
 
+# Which container to break. For the API, that's one of the two servers.
+CONTAINERS = {"api": "api1", "redis": "redis", "db": "db"}
+
 # Three things users do, each depending on different parts of the system.
 CACHED_MAP = "Busy map area"
 NEW_MAP = "New map area"
@@ -205,6 +208,7 @@ async def break_and_restore(target: str, freeze: bool, down_s: float) -> tuple[T
     """Runs traffic throughout. Returns it, with the times things broke and began to return."""
     break_command = "pause" if freeze else "kill"
     # --no-deps brings back only this container, without running migrations again.
+    container = CONTAINERS[target]
     restore_command = ["unpause"] if freeze else ["up", "-d", "--no-deps", "--no-recreate"]
     broken = False
     limits = httpx.Limits(max_connections=None)
@@ -216,21 +220,21 @@ async def break_and_restore(target: str, freeze: bool, down_s: float) -> tuple[T
             print(f"Normal traffic for {BEFORE_S} s...")
             await asyncio.sleep(BEFORE_S)
 
-            print(f"{'Freezing' if freeze else 'Killing'} {target} for {down_s:.0f} s...")
+            print(f"{'Freezing' if freeze else 'Killing'} {container} for {down_s:.0f} s...")
             broken_at = time.monotonic()
             broken = True
-            await asyncio.to_thread(run.compose, break_command, target)
+            await asyncio.to_thread(run.compose, break_command, container)
             await asyncio.sleep(down_s)
 
-            print(f"Bringing {target} back, then watching for {AFTER_S} s...")
+            print(f"Bringing {container} back, then watching for {AFTER_S} s...")
             restoring_at = time.monotonic()
-            await asyncio.to_thread(run.compose, *restore_command, target)
+            await asyncio.to_thread(run.compose, *restore_command, container)
             broken = False
             await asyncio.sleep(AFTER_S)
         finally:
             stop.set()
             if broken:
-                run.compose(*restore_command, target, check=False)
+                run.compose(*restore_command, container, check=False)
             await running
     return traffic, broken_at, restoring_at
 
@@ -255,7 +259,7 @@ async def test_failure(target: str, version: str, freeze: bool, down_s: float) -
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Break part of the system while it's in use.")
-    parser.add_argument("target", choices=["api", "redis", "db"])
+    parser.add_argument("target", choices=CONTAINERS)
     parser.add_argument("--version", required=True, help="label for the results, e.g. v1")
     parser.add_argument(
         "--freeze", action="store_true", help="make it hang instead of crash, which can be worse"
