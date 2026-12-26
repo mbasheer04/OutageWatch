@@ -100,6 +100,9 @@ services:
     mem_limit: 128m
     volumes:
       - ../../infra/haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    environment:
+      # Pass on the load generator's made-up addresses (see FORWARDED_ALLOW_IPS above).
+      KEEP_FORWARDED_FOR: "true"
     ports:
       - "127.0.0.1:8100:8000"
     depends_on:

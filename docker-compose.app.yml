@@ -1,6 +1,9 @@
 # The app on top of docker-compose.yml (Postgres and Redis): a load balancer and two
 # API servers. It can't run without that file, so dev.ps1 loads both.
 
+# The load balancer's address. Fixed, because Uvicorn can't look up a container's name.
+x-lb-address: &lb-address 10.200.0.10
+
 services:
   # Updates the database tables, then exits. Kept apart from the API so that it
   # happens once, however many API servers there are.
@@ -35,9 +38,14 @@ services:
       <<: *backend-env
       # Docker on Windows doesn't tell containers when a file changes, so look for changes.
       WATCHFILES_FORCE_POLLING: "true"
+      # Believe X-Forwarded-For (the user's real address) only from the load balancer.
+      FORWARDED_ALLOW_IPS: *lb-address
     volumes:
       # Use the code on this machine instead of the copy in the image.
       - ./backend/app:/srv/app:ro
+    networks:
+      - default  # Postgres and Redis
+      - web  # The load balancer
     # Start it again if it crashes.
     restart: on-failure
     depends_on:
@@ -62,6 +70,9 @@ services:
     ports:
       # 127.0.0.1 keeps it reachable from this machine only.
       - "127.0.0.1:8000:8000"
+    networks:
+      web:
+        ipv4_address: *lb-address
     restart: on-failure
     depends_on:
       api1:
@@ -73,3 +84,12 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+networks:
+  # Joins the load balancer to the API servers. It can't reach Postgres or Redis.
+  web:
+    ipam:
+      config:
+        - subnet: 10.200.0.0/24
+          # Other containers get addresses from here, so none can take the load balancer's.
+          ip_range: 10.200.0.128/25
