@@ -64,28 +64,37 @@ class OutageService:
         # frontend cooldown) and, possibly, auto-attaching the report to an
         # ongoing outage that's very close.
         async with self._repository.transaction():
-            created = await self._repository.create_community_outage(report, self._clock())
-        # Only once it's committed, or a reader could cache the old data again.
-        await self._cache.clear_around(created.lat, created.lng)
-        return created
+            # Already saved if this is a retry: return that outage, don't add another.
+            outage = await self._repository.get_outage_for_report(report.id)
+            if outage is None:
+                outage = await self._repository.create_community_outage(report, self._clock())
+        # Only once it's committed, or a reader could cache the old data again. Retries
+        # do it too: the first server may have died before it got this far.
+        await self._cache.clear_around(outage.lat, outage.lng)
+        return outage
 
     async def confirm_outage(self, outage_id: UUID, confirmation: ConfirmationIn) -> Outage:
         # The checks and the write share one transaction with the outage locked,
         # so it can't be restored in between and no confirmation is lost.
         async with self._repository.transaction():
-            outage = await self._repository.get_outage_for_update(outage_id)
-            if outage is None:
-                raise OutageNotFound("This outage no longer exists")
-            if outage.status != "ongoing":
-                raise OutageAlreadyRestored("This outage has already been restored")
-            # Stops people confirming outages they aren't anywhere near.
-            if not await self._repository.is_within(
-                outage_id, confirmation.lat, confirmation.lng, SAME_SPOT_RADIUS_M
-            ):
-                raise TooFarFromOutage("You're too far from this outage to confirm it")
-            updated = await self._repository.add_confirmation(
-                outage_id, confirmation, self._clock()
-            )
+            # Already counted if this is a retry. This comes before the checks, because
+            # the outage may have been restored since.
+            updated = await self._repository.get_outage_for_report(confirmation.id)
+            if updated is None:
+                updated = await self._add_confirmation(outage_id, confirmation)
         # The outage's own position: that's the tile it's cached in.
         await self._cache.clear_around(updated.lat, updated.lng)
         return updated
+
+    async def _add_confirmation(self, outage_id: UUID, confirmation: ConfirmationIn) -> Outage:
+        outage = await self._repository.get_outage_for_update(outage_id)
+        if outage is None:
+            raise OutageNotFound("This outage no longer exists")
+        if outage.status != "ongoing":
+            raise OutageAlreadyRestored("This outage has already been restored")
+        # Stops people confirming outages they aren't anywhere near.
+        if not await self._repository.is_within(
+            outage_id, confirmation.lat, confirmation.lng, SAME_SPOT_RADIUS_M
+        ):
+            raise TooFarFromOutage("You're too far from this outage to confirm it")
+        return await self._repository.add_confirmation(outage_id, confirmation, self._clock())

@@ -61,6 +61,19 @@ class SqlOutageRepository:
         row = await self._session.get(OutageRow, outage_id, with_for_update=True)
         return None if row is None else to_schema(row)
 
+    async def get_outage_for_report(self, report_id: UUID) -> Outage | None:
+        # There may be no row to lock yet, so lock the ID itself. Postgres releases
+        # it when the transaction ends, or if this server dies.
+        key = func.hashtextextended(str(report_id), 0)
+        await self._session.execute(select(func.pg_advisory_xact_lock(key)))
+        # Separate from the lock, so it sees what the previous holder committed.
+        row = await self._session.scalar(
+            select(OutageRow)
+            .join(ReportRow, ReportRow.outage_id == OutageRow.id)
+            .where(ReportRow.id == report_id)
+        )
+        return None if row is None else to_schema(row)
+
     async def is_within(self, outage_id: UUID, lat: float, lng: float, radius_m: float) -> bool:
         point = func.ST_SetSRID(func.ST_MakePoint(lng, lat), WGS84)
         within = await self._session.scalar(
@@ -110,15 +123,15 @@ class SqlOutageRepository:
         return to_schema(outage)
 
     def _add_report(
-        self, outage_id: UUID, location: ConfirmationIn, note: str | None, now: datetime
+        self, outage_id: UUID, report: ConfirmationIn, note: str | None, now: datetime
     ) -> None:
         self._session.add(
             ReportRow(
-                id=uuid4(),
+                id=report.id,
                 outage_id=outage_id,
-                lat=location.lat,
-                lng=location.lng,
-                location_method=location.location_method,
+                lat=report.lat,
+                lng=report.lng,
+                location_method=report.location_method,
                 note=note,
                 created_at=now,
             )

@@ -153,6 +153,7 @@ describe('useReportFlow', () => {
     await act(() => result.current.confirmExisting('nearby'))
 
     expect(service.confirmOutage).toHaveBeenCalledWith('nearby', {
+      id: expect.any(String),
       lat: pin.lat,
       lng: pin.lng,
       locationMethod: 'map',
@@ -191,6 +192,7 @@ describe('useReportFlow', () => {
     await act(() => result.current.submitReport('  Street lights out  '))
 
     expect(service.submitReport).toHaveBeenCalledWith({
+      id: expect.any(String),
       lat: pin.lat,
       lng: pin.lng,
       locationMethod: 'map',
@@ -218,6 +220,38 @@ describe('useReportFlow', () => {
       submitting: false,
       error: 'Server down',
     })
+  })
+
+  it('sends the same ID when a failed report is tried again', async () => {
+    service.submitReport.mockRejectedValue(new Error('Server down'))
+    const { result } = setup([])
+    await continueWithPin(result)
+    await act(() => result.current.submitReport(''))
+    // Going back and forward again without moving the pin is still the same report.
+    act(() => result.current.backToLocation())
+    await act(() => result.current.continueFromLocation())
+    await act(() => result.current.submitReport('Whole street'))
+
+    const [first, second] = service.submitReport.mock.calls.map(([input]) => input.id)
+    expect(first).toBeTruthy()
+    expect(second).toBe(first)
+  })
+
+  it('uses a new ID for a different outage, or after starting again', async () => {
+    service.confirmOutage.mockRejectedValue(new Error('Server down'))
+    const { result } = setup([nearbyOutage, { ...nearbyOutage, id: 'other' }])
+    await continueWithPin(result)
+    await act(() => result.current.confirmExisting('nearby'))
+    await act(() => result.current.confirmExisting('other'))
+    await act(() => result.current.confirmExisting('nearby'))
+    act(() => result.current.cancel())
+    await continueWithPin(result)
+    await act(() => result.current.confirmExisting('nearby'))
+
+    const ids = service.confirmOutage.mock.calls.map(([, input]) => input.id)
+    expect(ids).toHaveLength(4)
+    expect(ids[2]).toBe(ids[0])
+    expect(new Set(ids).size).toBe(3)
   })
 
   it('Cancel returns to idle from any step', async () => {

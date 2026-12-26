@@ -39,6 +39,8 @@ export type ReportLocationMethod = 'map' | 'device'
  * OpenAPI schema.
  */
 export type OutageReportInput = {
+  /** A UUID made here. Send the same one when retrying, so it's only saved once. */
+  id: string
   lat: number
   lng: number
   locationMethod: ReportLocationMethod

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { boundsAround } from '../lib/geo'
 import { reportService } from '../outages/reportService'
 import type { Outage, ReportLocationMethod } from '../outages/types'
@@ -79,18 +79,30 @@ type UseReportFlowOptions = {
 
 export function useReportFlow({ onOutageSaved }: UseReportFlowOptions) {
   const [state, setState] = useState<ReportFlowState>({ step: 'idle' })
+  /** The ID of everything sent since the user started reporting. */
+  const reportIds = useRef(new Map<string, string>())
 
-  const start = useCallback(
-    (mode: ReportLocationMethod) =>
-      setState({
-        step: 'choosingLocation',
-        mode,
-        location: null,
-        checking: false,
-        error: null,
-      }),
-    [],
-  )
+  /**
+   * The same ID each time the user sends the same thing, so that trying again after
+   * an error can't save it twice. A different place or outage gets a new one.
+   */
+  const reportIdFor = useCallback((target: string, { lat, lng }: PendingLocation) => {
+    const key = `${target} ${lat},${lng}`
+    const id = reportIds.current.get(key) ?? crypto.randomUUID()
+    reportIds.current.set(key, id)
+    return id
+  }, [])
+
+  const start = useCallback((mode: ReportLocationMethod) => {
+    reportIds.current.clear()
+    setState({
+      step: 'choosingLocation',
+      mode,
+      location: null,
+      checking: false,
+      error: null,
+    })
+  }, [])
   const cancel = useCallback(() => setState({ step: 'idle' }), [])
 
   /**
@@ -179,6 +191,7 @@ export function useReportFlow({ onOutageSaved }: UseReportFlowOptions) {
       )
       try {
         const updated = await reportService.confirmOutage(id, {
+          id: reportIdFor(id, location),
           lat: location.lat,
           lng: location.lng,
           locationMethod: location.method,
@@ -202,7 +215,7 @@ export function useReportFlow({ onOutageSaved }: UseReportFlowOptions) {
         )
       }
     },
-    [state, onOutageSaved],
+    [state, onOutageSaved, reportIdFor],
   )
 
   /** Sends a new report from the details step. */
@@ -213,6 +226,7 @@ export function useReportFlow({ onOutageSaved }: UseReportFlowOptions) {
       }
       const { location } = state
       const input = {
+        id: reportIdFor('new', location),
         lat: location.lat,
         lng: location.lng,
         locationMethod: location.method,
@@ -243,7 +257,7 @@ export function useReportFlow({ onOutageSaved }: UseReportFlowOptions) {
         )
       }
     },
-    [state, onOutageSaved],
+    [state, onOutageSaved, reportIdFor],
   )
 
   return {

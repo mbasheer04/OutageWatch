@@ -25,6 +25,14 @@ class OutageRepository(Protocol):
         """Reads an outage and locks it until the transaction ends."""
         ...
 
+    async def get_outage_for_report(self, report_id: UUID) -> Outage | None:
+        """The outage a report was saved to, or None if the report isn't saved yet.
+
+        Other requests with the same report ID wait here until the transaction ends,
+        so two copies arriving together can't both be told None.
+        """
+        ...
+
     async def is_within(self, outage_id: UUID, lat: float, lng: float, radius_m: float) -> bool:
         """Whether the point is within radius_m metres of the outage."""
         ...

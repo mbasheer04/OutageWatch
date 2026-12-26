@@ -3,7 +3,12 @@ import { ongoing } from '../test/fixtures'
 import { httpReportService as service } from './httpReportService'
 
 const area = { minLng: -0.2, minLat: 51.4, maxLng: 0.1, maxLat: 51.6 }
-const here = { lat: 51.5, lng: -0.1, locationMethod: 'map' } as const
+const here = {
+  id: '7f0c2f0e-52a5-4b7e-9f0b-0d6d3c1f8a11',
+  lat: 51.5,
+  lng: -0.1,
+  locationMethod: 'map',
+} as const
 
 const fetchMock = vi.fn<typeof fetch>()
 

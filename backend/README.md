@@ -15,6 +15,9 @@ FastAPI app server on PostgreSQL + PostGIS, with Redis for rate limiting and cac
 The two POST endpoints share a limit of 5 requests in any 10 minutes per IP address.
 Over that, they return 429 with a `Retry-After` header.
 
+Both also take an optional `id`, a UUID made by the client. Sending the same `id` again
+returns the outage it was already saved to instead of saving it twice, so retrying is safe.
+
 `GET /outages` with a `bbox` is cached in Redis by map tile for up to 60 seconds. A new
 report or confirmation clears the tiles around it straight away. The server log shows
 the hit rate.

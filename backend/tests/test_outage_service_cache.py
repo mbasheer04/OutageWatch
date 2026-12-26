@@ -3,7 +3,7 @@
 import asyncio
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from redis.exceptions import ConnectionError as RedisConnectionError
 
@@ -77,6 +77,9 @@ class FakeRepository:
     async def list_outages(self, bbox: BoundingBox | None) -> list[OngoingOutage]:
         self.reads += 1
         return [o for o in self.outages if bbox is None or bbox.contains(o.lat, o.lng)]
+
+    async def get_outage_for_report(self, report_id: UUID) -> OngoingOutage | None:
+        return None
 
     async def create_community_outage(self, report: ReportIn, now: datetime) -> OngoingOutage:
         created = outage(report.lat, report.lng)

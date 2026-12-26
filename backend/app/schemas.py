@@ -7,7 +7,7 @@ the OpenAPI schema FastAPI builds from these models.
 
 from datetime import datetime
 from typing import Annotated, Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic.alias_generators import to_camel
@@ -57,6 +57,9 @@ Outage = Annotated[OngoingOutage | RestoredOutage, Field(discriminator="status")
 class ConfirmationIn(CamelModel):
     """Body of POST /outages/{id}/confirmations: where the user is."""
 
+    # Made by the client, and sent again if it retries, so a report whose response
+    # got lost is only saved once. Without one, every request is a new report.
+    id: UUID = Field(default_factory=uuid4)
     lat: Latitude
     lng: Longitude
     location_method: Literal["map", "device"]
