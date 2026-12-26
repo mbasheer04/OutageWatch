@@ -1,0 +1,75 @@
+# The app on top of docker-compose.yml (Postgres and Redis): a load balancer and two
+# API servers. It can't run without that file, so dev.ps1 loads both.
+
+services:
+  # Updates the database tables, then exits. Kept apart from the API so that it
+  # happens once, however many API servers there are.
+  migrate:
+    build: ./backend
+    command: ["alembic", "upgrade", "head"]
+    environment: &backend-env
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB}
+      # Addresses inside Docker, whatever ports .env uses on this machine.
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api1: &api
+    build: ./backend
+    # The Dockerfile's command, plus --reload to restart when the code changes.
+    command:
+      - uvicorn
+      - app.main:app
+      - --host=0.0.0.0
+      - --port=8000
+      - --timeout-keep-alive=65
+      - --reload
+      - --reload-dir=app
+    environment:
+      <<: *backend-env
+      # Docker on Windows doesn't tell containers when a file changes, so look for changes.
+      WATCHFILES_FORCE_POLLING: "true"
+    volumes:
+      # Use the code on this machine instead of the copy in the image.
+      - ./backend/app:/srv/app:ro
+    # Start it again if it crashes.
+    restart: on-failure
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # An exact copy. They share nothing except Postgres and Redis.
+  api2: *api
+
+  # The only way in to the API: the API servers have no ports of their own.
+  lb:
+    image: haproxy:3.4-alpine
+    volumes:
+      - ./infra/haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      # 127.0.0.1 keeps it reachable from this machine only.
+      - "127.0.0.1:8000:8000"
+    restart: on-failure
+    depends_on:
+      api1:
+        condition: service_healthy
+      api2:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 10

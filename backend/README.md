@@ -44,7 +44,10 @@ Requests flow `api -> services -> repositories` (and `cache`). Each layer only k
 
 ## Setup
 
-Needs a `.env` in the repo root (copy `.env.example`).
+To run the whole app, use `dev.ps1` (see the main README). It doesn't need any of this.
+
+This is for running the tests, or one API server without Docker. It uses the same port as
+`dev.ps1`, so don't run both at once. Needs a `.env` in the repo root (copy `.env.example`).
 
 ```sh
 docker compose up -d
@@ -58,7 +61,8 @@ uvicorn app.main:app --reload
 ```
 
 The server never runs migrations itself, because several servers starting together would
-all try at once. Run `alembic upgrade head` once before starting a new version.
+all try at once. `dev.ps1` runs them first, in a container of their own. Without it, run
+`alembic upgrade head` once before starting a new version.
 
 The frontend expects the API at `http://127.0.0.1:8000`. To change that, see
 `frontend/.env.example`.
