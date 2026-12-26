@@ -2,6 +2,7 @@
 
     python run.py baseline --version v1
     python run.py ramp --version v1 --outages 100000 --no-cache
+    python run.py spike --version v1 --crowd 500
 
 Run it with the backend's virtual environment, with Docker running.
 """
@@ -34,11 +35,20 @@ MAX_P95_MS = 200
 MAX_FAILED = 0.01
 MAX_DROPPED = 0.01
 
-RAMP = [2, 5, 10, 25, 50, 100, 200, 400, 800]
+RAMP = [2, 5, 10, 25, 50, 75, 100, 150, 200, 400]
 TESTS = {
     "baseline": {"rates": [2], "seconds": 120, "write_share": 0},
     "ramp": {"rates": RAMP, "seconds": 30, "write_share": 0},
     "mixed": {"rates": RAMP, "seconds": 30, "write_share": 0.05},
+}
+
+# The spike test: normal traffic throughout, and a crowd that arrives part-way.
+SPIKE = {
+    "NORMAL_RATE": 10,
+    "CROWD_AT_SECONDS": 20,
+    "ARRIVE_WITHIN_SECONDS": 5,
+    "SPIKE_SECONDS": 90,
+    "WINDOW_SECONDS": 5,
 }
 
 
@@ -124,6 +134,24 @@ def cache_hit_rate() -> float | None:
     stats = dict(line.split(":", 1) for line in output.splitlines() if ":" in line)
     hits, misses = int(stats["keyspace_hits"]), int(stats["keyspace_misses"])
     return hits / (hits + misses) if hits + misses else None
+
+
+def run_k6(settings: dict[str, object]) -> tuple[dict, CpuMonitor]:
+    """Runs scenario.js, and returns k6's raw results and the CPU readings."""
+    RAW_RESULT.unlink(missing_ok=True)
+    options = [arg for key, value in settings.items() for arg in ("-e", f"{key}={value}")]
+    cpu = CpuMonitor()
+    cpu.start()
+    try:
+        k6 = compose("run", "--rm", *options, "k6", check=False)
+    finally:
+        cpu.stop()
+    # 99 means a target was missed, which is a result rather than an error.
+    if k6.returncode not in (0, 99) or not RAW_RESULT.exists():
+        sys.exit(f"k6 failed (exit code {k6.returncode}).")
+    raw = json.loads(RAW_RESULT.read_text("utf-8"))
+    RAW_RESULT.unlink()
+    return raw, cpu
 
 
 def read_steps(raw: dict, rates: list[int], seconds: int, cpu: CpuMonitor) -> list[dict]:
@@ -215,51 +243,132 @@ def print_report(result: dict) -> None:
         print("WARNING: k6 was short of CPU, so the slowest steps may be k6's fault.")
 
 
+def read_spike(raw: dict, cpu: CpuMonitor) -> dict:
+    """What the crowd and everyone else saw, and how long recovery took."""
+    metrics = raw["metrics"]
+    crowd_at, length = SPIKE["CROWD_AT_SECONDS"], SPIKE["WINDOW_SECONDS"]
+    start = raw["setup_data"]["startedAt"] / 1000 + WARMUP_S + GAP_S
+
+    def values(metric: str, group: str) -> dict[str, float]:
+        return metrics.get(f"{metric}{{{group}}}", {}).get("values", {})
+
+    def summary(group: str) -> dict:
+        times = values("http_req_duration", group)
+        failed = values("http_req_failed", group).get("rate", 0)
+        return {
+            "requests": values("http_reqs", group).get("count", 0),
+            "read_ms": {key: round(times.get(key, 0), 1) for key in ("med", "p(95)", "p(99)")},
+            "failed": round(failed, 4),
+            "passed": times.get("p(95)", 0) < MAX_P95_MS and failed < MAX_FAILED,
+        }
+
+    windows = []
+    for i in range(SPIKE["SPIKE_SECONDS"] // length):
+        at = i * length
+        usage = cpu.average(start + at, start + at + length)
+        windows.append({"at": at - crowd_at, **summary(f"window:{i}"), "cpu_percent": usage})
+
+    # Recovered once every later window is within the targets too.
+    slow = [w["at"] + length for w in windows if w["at"] >= 0 and not w["passed"]]
+    recovered_after = max(slow, default=0)
+    done = values("iterations", "scenario:normal").get("count", 0)
+    dropped = values("dropped_iterations", "scenario:normal").get("count", 0)
+    return {
+        "crowd": summary("scenario:crowd"),
+        "normal": {
+            **summary("scenario:normal"),
+            "dropped": round(dropped / (done + dropped), 4) if done + dropped else 0,
+        },
+        "recovered_after_s": recovered_after if windows[-1]["passed"] else None,
+        "windows": windows,
+    }
+
+
+def print_spike(result: dict) -> None:
+    print(f"\nspike | {result['version']} | {result['crowd_size']:,} people arriving within "
+          f"{SPIKE['ARRIVE_WITHIN_SECONDS']} s | {result['outages']:,} outages | "
+          f"cache {'on' if result['cache'] else 'off'}\n")
+    rows = [("Time", "Requests", "p50", "p95", "Failed", "API", "DB", "Redis", "Result")]
+    for window in result["windows"]:
+        cpu, read = window["cpu_percent"], window["read_ms"]
+        rows.append((
+            f"{window['at']:+d} s",
+            f"{window['requests']:.0f}",
+            f"{read['med']:.0f} ms",
+            f"{read['p(95)']:.0f} ms",
+            f"{window['failed']:.1%}",
+            *(f"{cpu[name]}%" if name in cpu else "-" for name in ("api", "db", "redis")),
+            "pass" if window["passed"] else "FAIL",
+        ))
+    widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]))]
+    for row in rows:
+        print("  ".join(cell.rjust(width) for cell, width in zip(row, widths, strict=True)))
+    print("\nThe crowd starts arriving at +0 s.")
+
+    for name, label in (("crowd", "The crowd"), ("normal", "Everyone else")):
+        group = result[name]
+        print(f"{label}: p95 {group['read_ms']['p(95)']:.0f} ms, {group['failed']:.1%} failed")
+    if result["normal"]["dropped"]:
+        print(f"{result['normal']['dropped']:.1%} of normal traffic was never sent, "
+              "because too many requests were already waiting.")
+    recovered = result["recovered_after_s"]
+    if recovered is None:
+        print("Recovery: still missing the targets when the test ended")
+    elif recovered == 0:
+        print("Recovery: not needed, it stayed within the targets")
+    else:
+        print(f"Recovery: back within the targets {recovered} s after the crowd arrived")
+    if any(not w["passed"] for w in result["windows"] if w["at"] < 0):
+        print("WARNING: it missed the targets before the crowd arrived, so don't trust this run.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run a load test.")
-    parser.add_argument("test", choices=TESTS)
+    parser.add_argument("test", choices=[*TESTS, "spike"])
     parser.add_argument("--version", required=True, help="label for the results, e.g. v1")
     parser.add_argument("--outages", type=seed.positive, default=10_000)
     parser.add_argument("--no-cache", action="store_true", help="turn off the Redis read cache")
+    parser.add_argument(
+        "--crowd", type=seed.positive, default=200, help="spike only: how many people arrive"
+    )
     args = parser.parse_args()
-    test = TESTS[args.test]
     cache = not args.no_cache
+    name = f"{args.version}-{args.test}-{args.outages}-{'cache' if cache else 'nocache'}"
 
     start_environment(args.outages, cache)
-    RAW_RESULT.unlink(missing_ok=True)
-    cpu = CpuMonitor()
-    cpu.start()
-    try:
-        k6 = compose(
-            "run", "--rm",
-            "-e", f"RATES={','.join(map(str, test['rates']))}",
-            "-e", f"STEP_SECONDS={test['seconds']}",
-            "-e", f"WRITE_SHARE={test['write_share']}",
-            "k6",
-            check=False,
-        )
-    finally:
-        cpu.stop()
-    # 99 means a target was missed, which is a result rather than an error.
-    if k6.returncode not in (0, 99) or not RAW_RESULT.exists():
-        sys.exit(f"k6 failed (exit code {k6.returncode}).")
-
-    raw = json.loads(RAW_RESULT.read_text("utf-8"))
-    RAW_RESULT.unlink()
-    steps = read_steps(raw, test["rates"], test["seconds"], cpu)
     result = {
         "test": args.test,
         "version": args.version,
         "ran_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "outages": args.outages,
         "cache": cache,
+    }
+
+    if args.test == "spike":
+        raw, cpu = run_k6({"CROWD": args.crowd, "STEP_SECONDS": 0, "WRITE_SHARE": 0, **SPIKE})
+        result |= {
+            "crowd_size": args.crowd,
+            "redis_hit_rate": cache_hit_rate(),
+            **read_spike(raw, cpu),
+        }
+        print_spike(result)
+        save_result(f"{name}-crowd{args.crowd}", result)
+        return
+
+    test = TESTS[args.test]
+    raw, cpu = run_k6({
+        "RATES": ",".join(map(str, test["rates"])),
+        "STEP_SECONDS": test["seconds"],
+        "WRITE_SHARE": test["write_share"],
+    })
+    steps = read_steps(raw, test["rates"], test["seconds"], cpu)
+    result |= {
         "write_share": test["write_share"],
         "step_seconds": test["seconds"],
         "capacity": capacity(steps),
         "redis_hit_rate": cache_hit_rate(),
         "steps": steps,
     }
-    name = f"{args.version}-{args.test}-{args.outages}-{'cache' if cache else 'nocache'}"
     print_report(result)
     save_result(name, result)
 

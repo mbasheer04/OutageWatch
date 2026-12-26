@@ -1,0 +1,175 @@
+{
+  "test": "ramp",
+  "version": "v1",
+  "ran_at": "2026-12-26T18:33:28+00:00",
+  "outages": 10000,
+  "cache": true,
+  "write_share": 0,
+  "step_seconds": 30,
+  "capacity": 25,
+  "redis_hit_rate": 0.9193189613953392,
+  "steps": [
+    {
+      "rate": 2,
+      "requests": 61,
+      "read_ms": {
+        "med": 14.6,
+        "p(95)": 43.3,
+        "p(99)": 63.7
+      },
+      "write_ms": {
+        "med": 0,
+        "p(95)": 0,
+        "p(99)": 0
+      },
+      "failed": 0,
+      "dropped": 0.0,
+      "response_kb": {
+        "med": 218.9,
+        "p(95)": 1170.1
+      },
+      "cpu_percent": {
+        "api": 6,
+        "db": 1,
+        "redis": 1,
+        "k6": 0
+      },
+      "passed": true
+    },
+    {
+      "rate": 5,
+      "requests": 151,
+      "read_ms": {
+        "med": 16.0,
+        "p(95)": 53.6,
+        "p(99)": 118.3
+      },
+      "write_ms": {
+        "med": 0,
+        "p(95)": 0,
+        "p(99)": 0
+      },
+      "failed": 0,
+      "dropped": 0.0,
+      "response_kb": {
+        "med": 206.4,
+        "p(95)": 1170.1
+      },
+      "cpu_percent": {
+        "api": 12,
+        "db": 1,
+        "redis": 1,
+        "k6": 0
+      },
+      "passed": true
+    },
+    {
+      "rate": 10,
+      "requests": 301,
+      "read_ms": {
+        "med": 11.5,
+        "p(95)": 38.9,
+        "p(99)": 54.6
+      },
+      "write_ms": {
+        "med": 0,
+        "p(95)": 0,
+        "p(99)": 0
+      },
+      "failed": 0,
+      "dropped": 0.0,
+      "response_kb": {
+        "med": 186.2,
+        "p(95)": 1170.1
+      },
+      "cpu_percent": {
+        "api": 19,
+        "db": 1,
+        "redis": 1,
+        "k6": 1
+      },
+      "passed": true
+    },
+    {
+      "rate": 25,
+      "requests": 750,
+      "read_ms": {
+        "med": 10.3,
+        "p(95)": 59.5,
+        "p(99)": 117.2
+      },
+      "write_ms": {
+        "med": 0,
+        "p(95)": 0,
+        "p(99)": 0
+      },
+      "failed": 0,
+      "dropped": 0.0,
+      "response_kb": {
+        "med": 155.5,
+        "p(95)": 1170.1
+      },
+      "cpu_percent": {
+        "api": 38,
+        "db": 1,
+        "redis": 2,
+        "k6": 1
+      },
+      "passed": true
+    },
+    {
+      "rate": 50,
+      "requests": 1501,
+      "read_ms": {
+        "med": 33.0,
+        "p(95)": 441.7,
+        "p(99)": 614.9
+      },
+      "write_ms": {
+        "med": 0,
+        "p(95)": 0,
+        "p(99)": 0
+      },
+      "failed": 0,
+      "dropped": 0.0,
+      "response_kb": {
+        "med": 193.6,
+        "p(95)": 1170.1
+      },
+      "cpu_percent": {
+        "api": 78,
+        "db": 1,
+        "redis": 3,
+        "k6": 2
+      },
+      "passed": false
+    },
+    {
+      "rate": 75,
+      "requests": 763,
+      "read_ms": {
+        "med": 1198.2,
+        "p(95)": 5000.5,
+        "p(99)": 5001.1
+      },
+      "write_ms": {
+        "med": 0,
+        "p(95)": 0,
+        "p(99)": 0
+      },
+      "failed": 0.1219,
+      "dropped": 0.2635,
+      "response_kb": {
+        "med": 137.3,
+        "p(95)": 1170.1
+      },
+      "cpu_percent": {
+        "api": 97,
+        "db": 3,
+        "redis": 3,
+        "k6": 2
+      },
+      "passed": false
+    }
+  ]
+}

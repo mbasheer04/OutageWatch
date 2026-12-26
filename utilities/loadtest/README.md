@@ -17,21 +17,25 @@ $py = '..\..\backend\.venv\Scripts\python.exe'
 & $py run.py baseline --version v1
 & $py run.py ramp --version v1
 & $py run.py mixed --version v1
+& $py run.py spike --version v1
 ```
 
 | Test | What it does | Takes about |
 |---|---|---|
 | `baseline` | 2 map moves a second for 2 minutes | 2.5 minutes |
-| `ramp` | Map moves, from 2 to 800 a second in steps | 6 minutes, less if it fails early |
+| `ramp` | Map moves, from 2 to 400 a second in steps | 6 minutes, less if it fails early |
 | `mixed` | Like `ramp`, but 5% of actions report or confirm an outage | 6 minutes, less if it fails early |
+| `spike` | 10 map moves a second, then 200 people open the app within 5 seconds | 2 minutes |
 
 Options:
 
 - `--outages 100000`: how much data to test with (default 10,000)
 - `--no-cache`: turn off the Redis read cache
+- `--crowd 500`: how many people arrive in `spike` (default 200)
 
 Each run starts fresh containers, loads new data, runs k6, prints a table and saves
-it in `results/`. A test stops early once p95 passes 1 second.
+it in `results/`. A test stops early once p95 passes 1 second, except `spike`, which
+keeps going to show how long recovery takes.
 
 ## Failure tests
 

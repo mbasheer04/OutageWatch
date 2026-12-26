@@ -4,11 +4,13 @@
 // server keeps up. Real users don't slow down just because the server has.
 
 import http from 'k6/http'
-import { randomSeed } from 'k6'
+import { randomSeed, sleep } from 'k6'
 import { Trend } from 'k6/metrics'
 
 const BASE_URL = 'http://api:8000'
-const RATES = __ENV.RATES.split(',').map(Number)
+/** How many people arrive at once in the spike test. 0 in the other tests. */
+const CROWD = Number(__ENV.CROWD || 0)
+const RATES = CROWD ? [] : __ENV.RATES.split(',').map(Number)
 const STEP_S = Number(__ENV.STEP_SECONDS)
 /** Share of actions that report or confirm an outage; the rest move the map. */
 const WRITE_SHARE = Number(__ENV.WRITE_SHARE)
@@ -19,6 +21,14 @@ const GAP_S = 5
 const MAX_P95_MS = 200
 /** Far beyond passing: stop the test here instead of hammering a stuck server. */
 const GIVE_UP_P95_MS = 1000
+
+// Spike test only. run.py sets these.
+const NORMAL_RATE = Number(__ENV.NORMAL_RATE)
+const CROWD_AT_S = Number(__ENV.CROWD_AT_SECONDS)
+const ARRIVE_WITHIN_S = Number(__ENV.ARRIVE_WITHIN_SECONDS)
+const SPIKE_S = Number(__ENV.SPIKE_SECONDS)
+/** The spike test is reported in windows this long, to show the recovery. */
+const WINDOW_S = Number(__ENV.WINDOW_SECONDS)
 
 const stepName = (rate) => `rate_${rate}`
 
@@ -43,14 +53,16 @@ function buildOptions() {
   const thresholds = {}
   RATES.forEach((rate, i) => {
     const name = stepName(rate)
-    scenarios[name] = step(rate, WARMUP_S + GAP_S + i * (STEP_S + GAP_S), STEP_S)
+    const startS = WARMUP_S + GAP_S + i * (STEP_S + GAP_S)
+    scenarios[name] = step(rate, startS, STEP_S)
 
     // k6 only reports a metric per step if it has a threshold. The ones that
     // always hold are there for that reason.
     const giveUp = {
       threshold: `p(95)<${GIVE_UP_P95_MS}`,
       abortOnFail: true,
-      delayAbortEval: '10s',
+      // Counted from the start of the whole test, so include the step's own start.
+      delayAbortEval: `${startS + STEP_S / 2}s`,
     }
     thresholds[`http_req_duration{scenario:${name},kind:read}`] = [`p(95)<${MAX_P95_MS}`, giveUp]
     thresholds[`http_req_duration{scenario:${name},kind:write}`] = [`p(95)<${MAX_P95_MS}`]
@@ -60,6 +72,32 @@ function buildOptions() {
     thresholds[`dropped_iterations{scenario:${name}}`] = ['count>=0']
     thresholds[`response_kb{scenario:${name}}`] = ['avg>=0']
   })
+
+  if (CROWD) {
+    const startS = WARMUP_S + GAP_S
+    // Normal traffic carries on throughout, so we can see what it goes through.
+    scenarios.normal = { ...step(NORMAL_RATE, startS, SPIKE_S), maxVUs: 100 }
+    scenarios.crowd = {
+      executor: 'per-vu-iterations',
+      exec: 'joinCrowd',
+      vus: CROWD,
+      iterations: 1,
+      startTime: `${startS + CROWD_AT_S}s`,
+      maxDuration: `${SPIKE_S - CROWD_AT_S}s`,
+    }
+    const groups = ['scenario:normal', 'scenario:crowd']
+    for (let i = 0; i < SPIKE_S / WINDOW_S; i++) {
+      groups.push(`window:${i}`)
+    }
+    // Never stops early: how it recovers is the point.
+    for (const group of groups) {
+      thresholds[`http_req_duration{${group}}`] = ['p(95)>=0']
+      thresholds[`http_req_failed{${group}}`] = ['rate>=0']
+      thresholds[`http_reqs{${group}}`] = ['count>=0']
+    }
+    thresholds['iterations{scenario:normal}'] = ['count>=0']
+    thresholds['dropped_iterations{scenario:normal}'] = ['count>=0']
+  }
 
   return {
     scenarios,
@@ -116,11 +154,22 @@ function boxAround({ lat, lng }, height, width) {
   return [lng - width / 2, lat - height / 2, lng + width / 2, lat + height / 2].join(',')
 }
 
+let testStartedAt = 0
+
+/** Labels a spike test request with the window it was sent in. */
+function windowTag() {
+  if (!CROWD) {
+    return {}
+  }
+  const seconds = (Date.now() - testStartedAt) / 1000 - WARMUP_S - GAP_S
+  return seconds < 0 ? {} : { window: String(Math.floor(seconds / WINDOW_S)) }
+}
+
 function getOutages(bbox, user, extra = {}) {
   const response = http.get(`${BASE_URL}/outages?bbox=${bbox}`, {
     headers: { 'X-Forwarded-For': user.ip },
     // One name for every area, or k6 would track each URL separately.
-    tags: { kind: 'read', name: 'GET /outages' },
+    tags: { kind: 'read', name: 'GET /outages', ...windowTag() },
     timeout: '5s',
     ...extra,
   })
@@ -158,6 +207,21 @@ function newUser() {
     view: { lat: 51.5074, lng: -0.1278, zoom: 11 },
     atStart: true,
   }
+}
+
+/**
+ * Someone already part-way through a visit. Used for each simulated user's first
+ * visit: otherwise every step would begin with a crowd opening the app at the
+ * same instant, all asking for the (large) starting view.
+ */
+function userMidVisit() {
+  const user = newUser()
+  const movesDone = Math.floor(random(0, user.movesLeft + 1))
+  if (movesDone > 0) {
+    user.movesLeft -= movesDone
+    moveMap(user) // The first move goes from the starting view to their city.
+  }
+  return user
 }
 
 function moveMap(user) {
@@ -206,9 +270,23 @@ export function setup() {
   return { startedAt: Date.now() }
 }
 
-export default function () {
+/** One person in the spike: opens the app, goes to their city, looks around twice. */
+export function joinCrowd(data) {
+  testStartedAt = data.startedAt
+  sleep(random(0, ARRIVE_WITHIN_S))
+  const person = newUser()
+  loadMap(person)
+  for (let i = 0; i < 3; i++) {
+    sleep(random(1, 3))
+    moveMap(person)
+    loadMap(person)
+  }
+}
+
+export default function (data) {
+  testStartedAt = data.startedAt
   if (user == null || user.movesLeft === 0) {
-    user = newUser()
+    user = user == null ? userMidVisit() : newUser()
     loadMap(user)
     return
   }
