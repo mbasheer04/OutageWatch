@@ -15,7 +15,7 @@ def test_covers_the_whole_box():
     area = area_of(tiles)
     assert area.min_lng <= LONDON.min_lng and area.max_lng >= LONDON.max_lng
     assert area.min_lat <= LONDON.min_lat and area.max_lat >= LONDON.max_lat
-    assert len(tiles) <= 25
+    assert len(tiles) <= 81
 
 
 def test_a_small_pan_reuses_most_tiles():
@@ -27,7 +27,7 @@ def test_a_small_pan_reuses_most_tiles():
 def test_zoom_stays_in_range():
     world = BoundingBox(min_lng=-180, min_lat=-90, max_lng=180, max_lat=90)
     point = BoundingBox(min_lng=0, min_lat=0, max_lng=0, max_lat=0)
-    assert len(tiles_covering(world)) <= 25
+    assert len(tiles_covering(world)) <= 81
     assert zoom_for(point) == MAX_ZOOM
 
 

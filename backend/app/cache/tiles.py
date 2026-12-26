@@ -12,9 +12,9 @@ from app.schemas import BoundingBox
 # The smallest tiles, about 1.5 km across in London.
 MAX_ZOOM = 14
 
-# Aim for a view about this many tiles wide. More tiles means less wasted area
-# at the edges, but more to look up.
-TILES_ACROSS = 4
+# Aim for a view up to this many tiles wide. Whole tiles are sent, so more tiles
+# means less sent from outside the view, but more to look up.
+TILES_ACROSS = 8
 
 # The map projection stops here. Anything nearer a pole goes in the edge row.
 _MAX_LAT = 85.05112878

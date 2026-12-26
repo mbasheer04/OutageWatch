@@ -14,7 +14,10 @@ import type { Outage, OutageConfirmationInput, OutageReportInput } from './types
  *   confirmOutage(id, input) -> POST /outages/{id}/confirmations
  */
 export interface ReportService {
-  /** Outages inside an area. Pass a signal to cancel a request that's out of date. */
+  /**
+   * Outages inside an area, in no particular order. Can include some just outside it.
+   * Pass a signal to cancel a request that's out of date.
+   */
   listOutages(area: BoundingBox, signal?: AbortSignal): Promise<Outage[]>
   /** Creates a new community outage from a report and returns it. */
   submitReport(input: OutageReportInput): Promise<Outage>

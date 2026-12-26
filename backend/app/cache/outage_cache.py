@@ -1,4 +1,4 @@
-"""Caches the outages in each map tile in Redis.
+"""Caches the outages in each map tile in Redis, as JSON that's ready to send.
 
 If Redis is down or the cache is turned off, this acts like an empty cache, so reads fall
 through to Postgres.
@@ -6,12 +6,10 @@ through to Postgres.
 
 import logging
 
-from pydantic import TypeAdapter, ValidationError
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from app.cache.tiles import MAX_ZOOM, Tile, tile_at
-from app.schemas import Outage
 
 logger = logging.getLogger(__name__)
 
@@ -23,12 +21,11 @@ TILE_TTL_S = 60
 CLEARED_TTL_S = 5
 _CLEARED = b""
 
-_outages = TypeAdapter(list[Outage])
-
 
 def _key(tile: Tile) -> str:
-    # Raise the version if the Outage schema changes, so old entries are ignored.
-    return f"outages:v1:{tile.z}:{tile.x}:{tile.y}"
+    # Raise the version if the Outage schema changes. Entries are sent without being
+    # checked, so users would otherwise get the old format until they expire.
+    return f"outages:v2:{tile.z}:{tile.x}:{tile.y}"
 
 
 class OutageCache:
@@ -40,8 +37,8 @@ class OutageCache:
         self._hits = 0
         self._lookups = 0
 
-    async def get(self, tiles: list[Tile]) -> dict[Tile, list[Outage]]:
-        """The tiles that are cached. A tile known to be empty is included as []."""
+    async def get(self, tiles: list[Tile]) -> dict[Tile, bytes]:
+        """The JSON of the tiles that are cached. A tile known to be empty is b"[]"."""
         if not self._enabled:
             return {}
         try:
@@ -49,25 +46,22 @@ class OutageCache:
         except (RedisError, OSError):
             logger.warning("Couldn't read the outage cache", exc_info=True)
             return {}
-        found: dict[Tile, list[Outage]] = {}
-        for tile, value in zip(tiles, values, strict=True):
-            if value is None or value == _CLEARED:
-                continue
-            try:
-                found[tile] = _outages.validate_json(value)
-            except ValidationError:
-                logger.warning("Ignoring an unreadable cache entry: %s", _key(tile))
+        found = {
+            tile: value
+            for tile, value in zip(tiles, values, strict=True)
+            if value is not None and value != _CLEARED
+        }
         self._log_hit_rate(tiles[0].z, len(found), len(tiles))
         return found
 
-    async def put(self, tiles: dict[Tile, list[Outage]]) -> None:
+    async def put(self, tiles: dict[Tile, bytes]) -> None:
         if not self._enabled:
             return
         try:
             async with self._redis.pipeline(transaction=False) as pipe:
-                for tile, outages in tiles.items():
+                for tile, value in tiles.items():
                     # nx: only if the key doesn't exist. See clear_around.
-                    pipe.set(_key(tile), _outages.dump_json(outages), ex=TILE_TTL_S, nx=True)
+                    pipe.set(_key(tile), value, ex=TILE_TTL_S, nx=True)
                 await pipe.execute()
         except (RedisError, OSError):
             logger.warning("Couldn't fill the outage cache", exc_info=True)

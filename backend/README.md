@@ -20,7 +20,9 @@ returns the outage it was already saved to instead of saving it twice, so retryi
 
 `GET /outages` leaves out outages restored more than 24 hours ago. They stay in the database.
 
-`GET /outages` with a `bbox` is cached in Redis by map tile for up to 60 seconds. A new
+`GET /outages` with a `bbox` is cached in Redis by map tile for up to 60 seconds. Tiles are
+stored as JSON and sent whole, so the response can include outages just outside the `bbox`,
+and they're in no particular order. A new
 report or confirmation clears the tiles around it straight away. The server log shows
 the hit rate.
 

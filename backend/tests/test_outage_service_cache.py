@@ -1,6 +1,7 @@
 """How OutageService uses the cache, with in-memory stand-ins for Redis and Postgres."""
 
 import asyncio
+import json
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
@@ -8,7 +9,7 @@ from uuid import UUID, uuid4
 from redis.exceptions import ConnectionError as RedisConnectionError
 
 from app.cache.outage_cache import OutageCache
-from app.schemas import BoundingBox, OngoingOutage, ReportIn
+from app.schemas import BoundingBox, OngoingOutage, ReportIn, outages_to_json
 from app.services.outage_service import OutageService
 
 NOW = datetime(2026, 12, 1, 12, tzinfo=UTC)
@@ -100,17 +101,34 @@ def test_second_read_comes_from_the_cache():
     async def scenario():
         inside = outage(51.5, -0.1)
         service, repository = setup(inside)
-        assert await service.list_outages(LONDON) == [inside]
-        assert await service.list_outages(LONDON) == [inside]
+        assert await service.list_outages(LONDON) == outages_to_json([inside])
+        assert await service.list_outages(LONDON) == outages_to_json([inside])
         assert repository.reads == 1
 
     asyncio.run(scenario())
 
 
-def test_leaves_out_outages_in_the_same_tile_but_outside_the_box():
+def test_joins_tiles_into_one_list_in_the_api_format():
     async def scenario():
-        service, _ = setup(outage(51.5, 0.2001))
-        assert await service.list_outages(LONDON) == []
+        # Far apart, so in different tiles, with empty ones between.
+        places = [outage(51.35, -0.45), outage(51.5, -0.1), outage(51.65, 0.15)]
+        service, repository = setup(*places)
+        expected = sorted(json.loads(outages_to_json(places)), key=lambda o: o["id"])
+        assert "areaLabel" in expected[0]
+        # From the database, then from the cache.
+        for _ in range(2):
+            sent = json.loads(await service.list_outages(LONDON))
+            assert sorted(sent, key=lambda o: o["id"]) == expected
+        assert repository.reads == 1
+
+    asyncio.run(scenario())
+
+
+def test_includes_outages_just_outside_the_box():
+    async def scenario():
+        just_outside = outage(51.5, 0.2001)
+        service, _ = setup(just_outside)
+        assert await service.list_outages(LONDON) == outages_to_json([just_outside])
 
     asyncio.run(scenario())
 
@@ -128,13 +146,13 @@ def test_asks_only_for_outages_restored_in_the_last_day():
 def test_a_new_report_shows_up_straight_away():
     async def scenario():
         service, _ = setup()
-        assert await service.list_outages(LONDON) == []
+        assert await service.list_outages(LONDON) == b"[]"
         created = await service.submit_report(
             ReportIn(lat=51.5, lng=-0.1, location_method="map")
         )
-        assert await service.list_outages(LONDON) == [created]
+        assert await service.list_outages(LONDON) == outages_to_json([created])
         # The cleared tile isn't refilled yet, so this must still be right.
-        assert await service.list_outages(LONDON) == [created]
+        assert await service.list_outages(LONDON) == outages_to_json([created])
 
     asyncio.run(scenario())
 
@@ -145,8 +163,8 @@ def test_reads_the_database_every_time_when_turned_off():
         repository = FakeRepository([inside])
         cache = OutageCache(FakeRedis(), enabled=False)
         service = OutageService(repository, cache, lambda: NOW)
-        assert await service.list_outages(LONDON) == [inside]
-        assert await service.list_outages(LONDON) == [inside]
+        assert await service.list_outages(LONDON) == outages_to_json([inside])
+        assert await service.list_outages(LONDON) == outages_to_json([inside])
         assert repository.reads == 2
 
     asyncio.run(scenario())
@@ -156,8 +174,8 @@ def test_still_works_when_redis_is_down():
     async def scenario():
         inside = outage(51.5, -0.1)
         service, repository = setup(inside, down=True)
-        assert await service.list_outages(LONDON) == [inside]
-        assert await service.list_outages(LONDON) == [inside]
+        assert await service.list_outages(LONDON) == outages_to_json([inside])
+        assert await service.list_outages(LONDON) == outages_to_json([inside])
         assert repository.reads == 2
 
     asyncio.run(scenario())

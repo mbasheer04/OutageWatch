@@ -5,11 +5,12 @@ frontend/src/outages/types.ts. Later the frontend types can be generated from
 the OpenAPI schema FastAPI builds from these models.
 """
 
+from collections.abc import Iterable
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, field_validator
 from pydantic.alias_generators import to_camel
 
 from app.config import MAX_NOTE_LENGTH
@@ -49,6 +50,19 @@ class RestoredOutage(OutageBase):
 
 
 Outage = Annotated[OngoingOutage | RestoredOutage, Field(discriminator="status")]
+
+_outage_list = TypeAdapter(list[Outage])
+
+
+def outages_to_json(outages: list[Outage]) -> bytes:
+    """A JSON list, exactly as the API sends it."""
+    return _outage_list.dump_json(outages, by_alias=True)
+
+
+def join_json_lists(lists: Iterable[bytes]) -> bytes:
+    """Joins lists made by outages_to_json into one, without unpacking them."""
+    # Drop each list's own brackets, and skip the empty ones.
+    return b"[" + b",".join(items[1:-1] for items in lists if items != b"[]") + b"]"
 
 
 # --- Reports (requests) ---

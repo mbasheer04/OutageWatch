@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import ValidationError
 
 from app.api.deps import get_outage_service, limit_submissions
@@ -17,7 +17,10 @@ def parse_bbox(
     bbox: Annotated[
         str | None,
         Query(
-            description="Visible map area as minLng,minLat,maxLng,maxLat. Omit for all outages.",
+            description=(
+                "Visible map area as minLng,minLat,maxLng,maxLat. Can also return outages "
+                "just outside it. Omit for everywhere."
+            ),
             examples=["-0.2,51.45,0.0,51.56"],
         ),
     ] = None,
@@ -42,8 +45,10 @@ def parse_bbox(
 async def list_outages(
     service: Service,
     bbox: Annotated[BoundingBox | None, Depends(parse_bbox)],
-) -> list[Outage]:
-    return await service.list_outages(bbox)
+) -> Response:
+    # Already JSON. Returning a Response skips FastAPI's own conversion, so
+    # response_model above is only for the docs.
+    return Response(await service.list_outages(bbox), media_type="application/json")
 
 
 @router.post(

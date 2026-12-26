@@ -12,7 +12,14 @@ from app.cache.tiles import Tile, area_of, tile_at, tiles_covering
 from app.config import SAME_SPOT_RADIUS_M, SHOW_RESTORED_FOR
 from app.errors import OutageAlreadyRestored, OutageNotFound, TooFarFromOutage
 from app.repositories.outage_repository import OutageRepository
-from app.schemas import BoundingBox, ConfirmationIn, Outage, ReportIn
+from app.schemas import (
+    BoundingBox,
+    ConfirmationIn,
+    Outage,
+    ReportIn,
+    join_json_lists,
+    outages_to_json,
+)
 
 
 def utc_now() -> datetime:
@@ -30,10 +37,15 @@ class OutageService:
         self._cache = cache
         self._clock = clock
 
-    async def list_outages(self, bbox: BoundingBox | None) -> list[Outage]:
+    async def list_outages(self, bbox: BoundingBox | None) -> bytes:
+        """A JSON list of outages, in no particular order.
+
+        Covers whole tiles, so it includes some outages just outside the box. That
+        way cached tiles are sent as they are, without Python having to unpack them.
+        """
         restored_since = self._clock() - SHOW_RESTORED_FOR
         if bbox is None:
-            return await self._repository.list_outages(None, restored_since)
+            return outages_to_json(await self._repository.list_outages(None, restored_since))
 
         # Cache-aside: use the tiles Redis has, and read the rest from Postgres.
         tiles = tiles_covering(bbox)
@@ -47,17 +59,10 @@ class OutageService:
                 tile = tile_at(outage.lat, outage.lng, missing[0].z)
                 if tile in loaded:
                     loaded[tile].append(outage)
-            await self._cache.put(loaded)
-            by_tile |= loaded
-
-        # Tiles stick out past the box, so trim to what was asked for.
-        outages = [
-            outage
-            for in_tile in by_tile.values()
-            for outage in in_tile
-            if bbox.contains(outage.lat, outage.lng)
-        ]
-        return sorted(outages, key=lambda outage: outage.started_at, reverse=True)
+            as_json = {tile: outages_to_json(outages) for tile, outages in loaded.items()}
+            await self._cache.put(as_json)
+            by_tile |= as_json
+        return join_json_lists(by_tile.values())
 
     async def submit_report(self, report: ReportIn) -> Outage:
         # The rate limit has already run by now (limit_submissions in api/deps.py).
