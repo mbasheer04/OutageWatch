@@ -12,6 +12,16 @@ x-logging: &logging
     max-size: 10m
     max-file: "2"
 
+# What every container running our backend code needs.
+x-backend-env: &backend-env
+  POSTGRES_USER: loadtest
+  POSTGRES_PASSWORD: loadtest
+  POSTGRES_DB: loadtest
+  POSTGRES_HOST: db
+  POSTGRES_PORT: 5432
+  REDIS_HOST: redis
+  REDIS_PORT: 6379
+
 services:
   db:
     image: postgis/postgis:17-3.5
@@ -45,20 +55,24 @@ services:
       retries: 10
     logging: *logging
 
+  # Updates the database tables, then exits. Kept apart from the API so that it
+  # happens once, however many API servers there are.
+  migrate:
+    build: ../../backend
+    command: ["alembic", "upgrade", "head"]
+    environment: *backend-env
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+
   api:
     build: ../../backend
     # One CPU: about what a single Python process can use anyway.
     cpus: 1
     mem_limit: 512m
-    command: ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
     environment:
-      POSTGRES_USER: loadtest
-      POSTGRES_PASSWORD: loadtest
-      POSTGRES_DB: loadtest
-      POSTGRES_HOST: db
-      POSTGRES_PORT: 5432
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
+      <<: *backend-env
       # Trust X-Forwarded-For from anyone, so the load generator can pretend to
       # be many users, each with their own rate limit. Never do this in production:
       # it would let anyone dodge the limit by making up an address.
@@ -67,8 +81,8 @@ services:
     ports:
       - "127.0.0.1:8100:8000"
     depends_on:
-      db:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     healthcheck:

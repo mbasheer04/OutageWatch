@@ -48,6 +48,12 @@ def create_app() -> FastAPI:
             status_code=exc.status_code, content={"detail": exc.message}, headers=exc.headers
         )
 
+    @app.get("/health/live", tags=["health"])
+    async def live() -> dict[str, str]:
+        # For the load balancer. Leaves out the database on purpose: if that goes
+        # down, every server would be taken out of use, and cached areas with them.
+        return {"status": "ok"}
+
     @app.get("/health", tags=["health"])
     async def health(session: Session) -> dict[str, str]:
         try:

@@ -203,7 +203,9 @@ def print_report(result: dict) -> None:
 
 async def break_and_restore(target: str, freeze: bool, down_s: float) -> tuple[Traffic, float, float]:
     """Runs traffic throughout. Returns it, with the times things broke and began to return."""
-    break_command, restore_command = ("pause", "unpause") if freeze else ("kill", "start")
+    break_command = "pause" if freeze else "kill"
+    # --no-deps brings back only this container, without running migrations again.
+    restore_command = ["unpause"] if freeze else ["up", "-d", "--no-deps", "--no-recreate"]
     broken = False
     limits = httpx.Limits(max_connections=None)
     async with httpx.AsyncClient(base_url=API_URL, timeout=TIMEOUT_S, limits=limits) as client:
@@ -222,13 +224,13 @@ async def break_and_restore(target: str, freeze: bool, down_s: float) -> tuple[T
 
             print(f"Bringing {target} back, then watching for {AFTER_S} s...")
             restoring_at = time.monotonic()
-            await asyncio.to_thread(run.compose, restore_command, target)
+            await asyncio.to_thread(run.compose, *restore_command, target)
             broken = False
             await asyncio.sleep(AFTER_S)
         finally:
             stop.set()
             if broken:
-                run.compose(restore_command, target, check=False)
+                run.compose(*restore_command, target, check=False)
             await running
     return traffic, broken_at, restoring_at
 

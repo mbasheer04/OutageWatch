@@ -10,6 +10,7 @@ FastAPI app server on PostgreSQL + PostGIS, with Redis for rate limiting and cac
 | POST | `/reports` | New community outage at the user's location |
 | POST | `/outages/{id}/confirmations` | "I'm affected too" on an existing outage |
 | GET | `/health` | Checks the app can reach the database (503 if not), and shows whether Redis is up |
+| GET | `/health/live` | Checks only that this server is running. For the load balancer |
 
 The two POST endpoints share a limit of 5 requests in any 10 minutes per IP address.
 Over that, they return 429 with a `Retry-After` header.
@@ -55,6 +56,9 @@ alembic upgrade head
 python -m app.seed
 uvicorn app.main:app --reload
 ```
+
+The server never runs migrations itself, because several servers starting together would
+all try at once. Run `alembic upgrade head` once before starting a new version.
 
 The frontend expects the API at `http://127.0.0.1:8000`. To change that, see
 `frontend/.env.example`.
