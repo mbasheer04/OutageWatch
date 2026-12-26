@@ -267,8 +267,8 @@ def main() -> None:
     parser.add_argument("--down", type=seed.positive, default=20, help="seconds to leave it broken")
     args = parser.parse_args()
 
-    run.start_environment(OUTAGES)
-    result = asyncio.run(test_failure(args.target, args.version, args.freeze, args.down))
+    with run.environment(OUTAGES):
+        result = asyncio.run(test_failure(args.target, args.version, args.freeze, args.down))
     print_report(result)
     run.save_result(
         f"{args.version}-failure-{args.target}-{'frozen' if args.freeze else 'killed'}", result

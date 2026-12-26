@@ -22,8 +22,8 @@ class OutageRepository(Protocol):
     ) -> list[Outage]:
         """Outages inside the box, or everywhere when bbox is None.
 
-        Leaves out outages restored before restored_since, and ongoing community
-        outages last reported before reported_since.
+        Leaves out outages restored before restored_since, ongoing community outages
+        last reported before reported_since, and ones withdrawn by their official feed.
         """
         ...
 

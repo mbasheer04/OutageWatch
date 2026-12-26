@@ -78,10 +78,11 @@ confirmed reports were lost. Options:
 | Redis | not exposed | 1 | 256 MB |
 | k6 | not exposed | 3 | no limit |
 
-The environment keeps running after a test. To stop it and delete its data:
+The containers and their data are removed after every test, even if it fails or you stop
+it with Ctrl+C. If you close the window mid-test, remove them yourself:
 
 ```powershell
-docker compose down -v
+docker compose down -v --remove-orphans
 ```
 
 ## Reading the results

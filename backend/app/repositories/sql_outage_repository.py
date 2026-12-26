@@ -53,6 +53,7 @@ class SqlOutageRepository:
             and_(OutageRow.status == "restored", OutageRow.restored_at >= restored_since),
             and_(
                 OutageRow.status == "ongoing",
+                OutageRow.withdrawn_at.is_(None),
                 # Every report or confirmation updates last_updated_at.
                 or_(OutageRow.source == "official", OutageRow.last_updated_at >= reported_since),
             ),

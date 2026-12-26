@@ -192,6 +192,16 @@ button {
   }
 }
 
+.map-legend__credit {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+
+  & a {
+    color: inherit;
+  }
+}
+
 .map-legend__dot {
   display: inline-block;
   width: 10px;

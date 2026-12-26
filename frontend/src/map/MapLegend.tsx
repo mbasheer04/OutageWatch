@@ -36,7 +36,7 @@ function StatusItem({ status }: { status: DisplayStatus }) {
   )
 }
 
-/** Explains marker colours (status) and shapes (source). */
+/** Explains marker colours (status) and shapes (source), and credits the data. */
 export function MapLegend() {
   return (
     <aside className="map-legend" aria-label="Map Legend">
@@ -51,6 +51,16 @@ export function MapLegend() {
           <Swatch status="ongoing" source="community" /> Community Report
         </li>
       </ul>
+      {/* Both licences require these. */}
+      <p className="map-legend__credit">
+        Official data:{' '}
+        <a href="https://ukpowernetworks.opendatasoft.com/explore/dataset/ukpn-live-faults/">
+          UK Power Networks
+        </a>{' '}
+        (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)
+        <br />
+        Map: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors
+      </p>
     </aside>
   )
 }

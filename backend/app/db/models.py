@@ -8,7 +8,15 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from geoalchemy2 import Geometry, WKBElement
-from sqlalchemy import CheckConstraint, Computed, DateTime, ForeignKey, Index, Text
+from sqlalchemy import (
+    CheckConstraint,
+    Computed,
+    DateTime,
+    ForeignKey,
+    Index,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, declared_attr, mapped_column
 
 
@@ -48,6 +56,7 @@ class OutageRow(LocatedMixin, Base):
             "(status = 'restored') = (restored_at IS NOT NULL)", name="ck_outages_restored_at"
         ),
         CheckConstraint("report_count >= 0", name="ck_outages_report_count"),
+        UniqueConstraint("source_ref", name="uq_outages_source_ref"),
         Index("ix_outages_location", "location", postgresql_using="gist"),
     )
 
@@ -62,6 +71,14 @@ class OutageRow(LocatedMixin, Base):
     # Stored rather than counted on every read. Always updated in the same
     # transaction as the matching insert into `reports`.
     report_count: Mapped[int]
+
+    # Only for outages from an official feed (see app/importer).
+    # The provider's own ID, so importing again updates the same row.
+    source_ref: Mapped[str | None]
+    # When the feed last included it.
+    last_seen_at: Mapped[datetime | None]
+    # Set once it's been missing from the feed for a while. Hides it from the map.
+    withdrawn_at: Mapped[datetime | None]
 
 
 class ReportRow(LocatedMixin, Base):

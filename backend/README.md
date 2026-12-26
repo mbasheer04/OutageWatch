@@ -41,9 +41,10 @@ app/
   services/        Business rules
   repositories/    Data access: an interface and its PostGIS implementation
   cache/           Map tile grid and the Redis outage cache
+  importer/        Fetches official outages. Runs on its own: python -m app.importer
   db/              Engine, sessions and table models
   redis_client.py  Redis connection
-  seed.py          Development data
+  seed.py          Made-up example outages. Only runs with --seed
 alembic/           Database migrations
 tests/             Unit tests
 ```
@@ -64,7 +65,7 @@ python -m venv .venv
 .venv\Scripts\activate
 pip install -e ".[dev]"
 alembic upgrade head
-python -m app.seed
+python -m app.seed --seed   # Optional: made-up example outages
 uvicorn app.main:app --reload
 ```
 

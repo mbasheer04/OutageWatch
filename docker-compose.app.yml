@@ -1,5 +1,6 @@
-# The app on top of docker-compose.yml (Postgres and Redis): a load balancer and two
-# API servers. It can't run without that file, so dev.ps1 loads both.
+# The app on top of docker-compose.yml (Postgres and Redis): a load balancer, two API
+# servers and the importer for official outages. It can't run without that file, so
+# dev.ps1 loads both.
 
 # The load balancer's address. Fixed, because Uvicorn can't look up a container's name.
 x-lb-address: &lb-address 10.200.0.10
@@ -60,6 +61,19 @@ services:
 
   # An exact copy. They share nothing except Postgres and Redis.
   api2: *api
+
+  # Copies official outages into Postgres every 5 minutes. The same code and image as
+  # the API, but on its own, so there's one copy and it can't slow the API down.
+  importer:
+    build: ./backend
+    command: ["python", "-m", "app.importer"]
+    # Passes on Docker's stop signal, which Python would otherwise ignore here.
+    init: true
+    environment: *backend-env
+    restart: on-failure
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
   # The only way in to the API: the API servers have no ports of their own.
   lb:

@@ -14,6 +14,8 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -69,7 +71,20 @@ def start_environment(outages: int, cache: bool = True) -> None:
         seed.fill(outages)
         compose("exec", "-T", "redis", "redis-cli", "CONFIG", "RESETSTAT", stdout=subprocess.DEVNULL)
     except subprocess.CalledProcessError:
+        # Show why now, because the containers are about to be removed.
+        compose("logs", "--tail", "30", check=False)
         sys.exit("The environment didn't start. Is Docker running?")
+
+
+@contextmanager
+def environment(outages: int, cache: bool = True) -> Iterator[None]:
+    """Runs the environment for one test, then removes it, even if the test fails."""
+    try:
+        start_environment(outages, cache)
+        yield
+    finally:
+        print("\nRemoving the test containers and their data...")
+        compose("down", "--volumes", "--remove-orphans", check=False)
 
 
 def save_result(name: str, result: dict) -> None:
@@ -322,7 +337,7 @@ def print_spike(result: dict) -> None:
         print("WARNING: it missed the targets before the crowd arrived, so don't trust this run.")
 
 
-def main() -> None:
+def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run a load test.")
     parser.add_argument("test", choices=[*TESTS, "spike"])
     parser.add_argument("--version", required=True, help="label for the results, e.g. v1")
@@ -331,11 +346,14 @@ def main() -> None:
     parser.add_argument(
         "--crowd", type=seed.positive, default=200, help="spike only: how many people arrive"
     )
-    args = parser.parse_args()
+    return parser.parse_args()
+
+
+def run_test(args: argparse.Namespace) -> None:
+    """Runs the chosen test, then prints and saves the results."""
     cache = not args.no_cache
     name = f"{args.version}-{args.test}-{args.outages}-{'cache' if cache else 'nocache'}"
 
-    start_environment(args.outages, cache)
     result = {
         "test": args.test,
         "version": args.version,
@@ -371,6 +389,12 @@ def main() -> None:
     }
     print_report(result)
     save_result(name, result)
+
+
+def main() -> None:
+    args = parse_args()
+    with environment(args.outages, cache=not args.no_cache):
+        run_test(args)
 
 
 if __name__ == "__main__":

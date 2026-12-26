@@ -1,10 +1,14 @@
 """Development data: six London outages.
 
 Covers official vs community, every status the map shows, with and without an ETA.
-Dates are relative to now, so run it again (python -m app.seed) when the examples get
-too old to show. That only moves their dates: your own reports are left alone.
+These are made up, and show among the real outages on the map. So nothing runs this by
+default: use dev.ps1 --seed, or python -m app.seed --seed.
+
+Dates are relative to now, so run it again when the examples get too old to show. That
+only moves their dates: your own reports are left alone.
 """
 
+import argparse
 import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -147,4 +151,8 @@ async def seed() -> None:
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Add made-up outages for development.")
+    parser.add_argument("--seed", action="store_true", help="confirm that you want them")
+    if not parser.parse_args().seed:
+        parser.error("nothing was added. To add made-up outages, run it with --seed")
     asyncio.run(seed())
