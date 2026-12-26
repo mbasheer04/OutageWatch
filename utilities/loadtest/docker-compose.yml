@@ -78,8 +78,6 @@ services:
       # it would let anyone dodge the limit by making up an address.
       FORWARDED_ALLOW_IPS: "*"
       OUTAGE_CACHE_ENABLED: ${OUTAGE_CACHE_ENABLED:-true}
-    ports:
-      - "127.0.0.1:8100:8000"
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -90,6 +88,25 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
+    logging: *logging
+
+  # The only way in to the API, as it would be in production.
+  lb:
+    image: haproxy:3.4-alpine
+    cpus: 1
+    mem_limit: 128m
+    volumes:
+      - ../../infra/haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      - "127.0.0.1:8100:8000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     logging: *logging
 
   # The load generator. Only runs when run.py asks for it.

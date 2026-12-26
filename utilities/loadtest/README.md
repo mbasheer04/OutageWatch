@@ -70,7 +70,8 @@ confirmed reports were lost. Options:
 
 | Service | Address | CPU | Memory |
 |---|---|---|---|
-| API | `http://127.0.0.1:8100` | 1 | 512 MB |
+| Load balancer | `http://127.0.0.1:8100` | 1 | 128 MB |
+| API | not exposed | 1 | 512 MB |
 | PostGIS | `127.0.0.1:5434` | 2 | 1 GB |
 | Redis | not exposed | 1 | 256 MB |
 | k6 | not exposed | 3 | no limit |

@@ -18,4 +18,5 @@ RUN useradd --create-home outagewatch
 USER outagewatch
 
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Keep idle connections open for longer than the load balancer does (30 s).
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--timeout-keep-alive", "65"]

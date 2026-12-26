@@ -7,7 +7,7 @@ import http from 'k6/http'
 import { randomSeed, sleep } from 'k6'
 import { Trend } from 'k6/metrics'
 
-const BASE_URL = 'http://api:8000'
+const BASE_URL = 'http://lb:8000' // The load balancer.
 /** How many people arrive at once in the spike test. 0 in the other tests. */
 const CROWD = Number(__ENV.CROWD || 0)
 const RATES = CROWD ? [] : __ENV.RATES.split(',').map(Number)

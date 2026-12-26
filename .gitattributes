@@ -1,0 +1,2 @@
+# HAProxy cannot read Windows line endings.
+*.cfg text eol=lf

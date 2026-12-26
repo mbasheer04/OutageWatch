@@ -1,0 +1,41 @@
+{
+  "test": "baseline",
+  "version": "v2-lb-only",
+  "ran_at": "2026-12-26T20:50:21+00:00",
+  "outages": 10000,
+  "cache": true,
+  "write_share": 0,
+  "step_seconds": 120,
+  "capacity": 2,
+  "redis_hit_rate": 0.7615874855156431,
+  "steps": [
+    {
+      "rate": 2,
+      "requests": 240,
+      "read_ms": {
+        "med": 14.8,
+        "p(95)": 52.5,
+        "p(99)": 112.3
+      },
+      "write_ms": {
+        "med": 0,
+        "p(95)": 0,
+        "p(99)": 0
+      },
+      "failed": 0,
+      "dropped": 0.0,
+      "response_kb": {
+        "med": 199.3,
+        "p(95)": 1170.1
+      },
+      "cpu_percent": {
+        "lb": 1,
+        "api": 6,
+        "db": 1,
+        "redis": 1,
+        "k6": 0
+      },
+      "passed": true
+    }
+  ]
+}
