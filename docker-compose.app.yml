@@ -9,7 +9,9 @@ services:
   # Updates the database tables, then exits. Kept apart from the API so that it
   # happens once, however many API servers there are.
   migrate:
+    # Builds the one image that everything running our code shares.
     build: ./backend
+    image: outagewatch-backend
     command: ["alembic", "upgrade", "head"]
     environment: &backend-env
       POSTGRES_USER: ${POSTGRES_USER}
@@ -25,7 +27,7 @@ services:
         condition: service_healthy
 
   api1: &api
-    build: ./backend
+    image: outagewatch-backend
     # The Dockerfile's command, plus --reload to restart when the code changes.
     command:
       - uvicorn
@@ -65,7 +67,7 @@ services:
   # Copies official outages into Postgres every 5 minutes. The same code and image as
   # the API, but on its own, so there's one copy and it can't slow the API down.
   importer:
-    build: ./backend
+    image: outagewatch-backend
     command: ["python", "-m", "app.importer"]
     # Passes on Docker's stop signal, which Python would otherwise ignore here.
     init: true
