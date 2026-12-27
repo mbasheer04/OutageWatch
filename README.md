@@ -40,7 +40,9 @@ the code in `backend/app/`. For the importer, run `dev.ps1` again.
 The map shows only real outages and reports. To add made-up examples too, or bring their
 dates up to date, run `.\dev.ps1 --seed`.
 
-The frontend runs in that window (Ctrl+C stops it), and the rest runs in Docker:
+The frontend runs in that window, and the rest runs in Docker. Ctrl+C stops the frontend and
+removes the API servers and importer. The database, Redis and load balancer keep running, so
+the next start is quicker. Closing the window instead leaves everything in Docker running.
 
 ```powershell
 # Follow the API logs
@@ -49,6 +51,6 @@ docker compose -f docker-compose.yml -f docker-compose.app.yml logs -f api1 api2
 # See what the importer last fetched
 docker compose -f docker-compose.yml -f docker-compose.app.yml logs --tail 20 importer
 
-# Stop everything in Docker
+# Stop everything else in Docker
 docker compose -f docker-compose.yml -f docker-compose.app.yml stop
 ```

@@ -1,6 +1,6 @@
 # Starts the whole app: database, Redis, migrations, two API servers behind the load
 # balancer, the official outage importer, and the frontend. The frontend runs in this
-# window, the rest in Docker.
+# window, the rest in Docker. Ctrl+C stops the frontend, API servers and importer.
 #
 #   .\dev.ps1          Only real outages
 #   .\dev.ps1 --seed   Also adds made-up example outages, or updates their dates
@@ -15,11 +15,21 @@ foreach ($arg in $args) {
 }
 
 $frontend = Join-Path $PSScriptRoot 'frontend'
+$vite = Join-Path $frontend 'node_modules\vite\bin\vite.js'
+if (-not (Test-Path $vite)) {
+    throw 'The frontend packages are missing. Run "npm install" in the frontend folder first.'
+}
+
 $composeArgs = @(
     '--project-directory', $PSScriptRoot
     '-f', (Join-Path $PSScriptRoot 'docker-compose.yml')
     '-f', (Join-Path $PSScriptRoot 'docker-compose.app.yml')
 )
+
+# Start with a new load balancer. One left running without any API servers is marked
+# unhealthy, and --wait below gives up as soon as it sees that. This also picks up
+# changes to haproxy.cfg.
+docker compose @composeArgs rm --stop --force lb
 
 # --build picks up new Python packages and migrations, and is quick if nothing changed.
 # --remove-orphans clears out containers this setup no longer uses.
@@ -31,9 +41,23 @@ if ($LASTEXITCODE -ne 0) {
     throw 'The backend did not start. If Docker is not running, start it with: docker desktop start'
 }
 
-if ($seed) {
-    docker compose @composeArgs exec -T api1 python -m app.seed --seed
-    if ($LASTEXITCODE -ne 0) { throw 'The example outages could not be added.' }
-}
+# Each rebuild leaves the previous image behind with no name. This removes only this
+# project's, and only those nothing uses.
+docker image prune --force --filter 'label=com.docker.compose.project=outagewatch' | Out-Null
 
-npm.cmd --prefix $frontend run dev
+try {
+    if ($seed) {
+        docker compose @composeArgs exec -T api1 python -m app.seed --seed
+        if ($LASTEXITCODE -ne 0) { throw 'The example outages could not be added.' }
+    }
+
+    # The same as "npm run dev", but npm is a batch file on Windows, so Ctrl+C would ask
+    # "Terminate batch job (Y/N)?" every time.
+    node $vite $frontend
+}
+finally {
+    # Also runs on Ctrl+C. Removes the containers running our own code, and leaves
+    # Postgres, Redis and the load balancer running. Images stay, for a quick next start.
+    Write-Host 'Removing the API servers and importer...'
+    docker compose @composeArgs rm --stop --force api1 api2 importer migrate
+}

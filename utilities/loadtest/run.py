@@ -83,8 +83,10 @@ def environment(outages: int, cache: bool = True) -> Iterator[None]:
         start_environment(outages, cache)
         yield
     finally:
-        print("\nRemoving the test containers and their data...")
-        compose("down", "--volumes", "--remove-orphans", check=False)
+        print("\nRemoving the test containers, their data and images...")
+        # "local" means only images built here. Downloaded ones, like Postgres, are kept:
+        # the app uses most of them too, and the rest would be downloaded every time.
+        compose("down", "--volumes", "--remove-orphans", "--rmi", "local", check=False)
 
 
 def save_result(name: str, result: dict) -> None:

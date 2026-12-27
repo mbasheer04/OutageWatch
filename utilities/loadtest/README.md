@@ -78,11 +78,13 @@ confirmed reports were lost. Options:
 | Redis | not exposed | 1 | 256 MB |
 | k6 | not exposed | 3 | no limit |
 
-The containers and their data are removed after every test, even if it fails or you stop
-it with Ctrl+C. If you close the window mid-test, remove them yourself:
+The containers, their data and the images built for them are removed after every test, even
+if it fails or you stop it with Ctrl+C. Downloaded images, like k6, are kept.
+
+If you close the window mid-test, clean up yourself:
 
 ```powershell
-docker compose down -v --remove-orphans
+docker compose down -v --remove-orphans --rmi local
 ```
 
 ## Reading the results
