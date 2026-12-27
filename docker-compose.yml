@@ -1,3 +1,9 @@
+# The whole app: Postgres, Redis, a load balancer, two API servers and the importer for
+# official outages. dev.ps1 starts it.
+
+# The load balancer's address. Fixed, because Uvicorn can't look up a container's name.
+x-lb-address: &lb-address 10.200.0.10
+
 services:
   db:
     image: postgis/postgis:17-3.5
@@ -28,6 +34,109 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  # Updates the database tables, then exits. Kept apart from the API so that it
+  # happens once, however many API servers there are.
+  migrate:
+    # Builds the one image that everything running our code shares.
+    build: ./backend
+    image: outagewatch-backend
+    command: ["alembic", "upgrade", "head"]
+    environment: &backend-env
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB}
+      # Addresses inside Docker, whatever ports .env uses on this machine.
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api1: &api
+    image: outagewatch-backend
+    # The Dockerfile's command, plus --reload to restart when the code changes.
+    command:
+      - uvicorn
+      - app.main:app
+      - --host=0.0.0.0
+      - --port=8000
+      - --reload
+      - --reload-dir=app
+    environment:
+      <<: *backend-env
+      # Docker on Windows doesn't tell containers when a file changes, so look for changes.
+      WATCHFILES_FORCE_POLLING: "true"
+      # Believe X-Forwarded-For (the user's real address) only from the load balancer.
+      FORWARDED_ALLOW_IPS: *lb-address
+    volumes:
+      # Use the code on this machine instead of the copy in the image.
+      - ./backend/app:/srv/app:ro
+    networks:
+      - default  # Postgres and Redis
+      - web  # The load balancer
+    # Start it again if it crashes.
+    restart: on-failure
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # An exact copy. They share nothing except Postgres and Redis.
+  api2: *api
+
+  # Copies official outages into Postgres every 5 minutes. The same code and image as
+  # the API, but on its own, so there's one copy and it can't slow the API down.
+  importer:
+    image: outagewatch-backend
+    command: ["python", "-m", "app.importer"]
+    # Passes on Docker's stop signal, which Python would otherwise ignore here.
+    init: true
+    environment: *backend-env
+    restart: on-failure
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # The only way in to the API: the API servers have no ports of their own.
+  lb:
+    image: haproxy:3.4-alpine
+    volumes:
+      - ./infra/haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      # 127.0.0.1 keeps it reachable from this machine only.
+      - "127.0.0.1:8000:8000"
+    networks:
+      web:
+        ipv4_address: *lb-address
+    restart: on-failure
+    depends_on:
+      api1:
+        condition: service_healthy
+      api2:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+networks:
+  # Joins the load balancer to the API servers. It can't reach Postgres or Redis.
+  web:
+    ipam:
+      config:
+        - subnet: 10.200.0.0/24
+          # Other containers get addresses from here, so none can take the load balancer's.
+          ip_range: 10.200.0.128/25
 
 volumes:
   pgdata:

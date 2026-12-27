@@ -10,8 +10,7 @@ Map of power outages from official utility data and community reports.
 | `backend/` | FastAPI app server (see `backend/README.md`) |
 | `infra/haproxy/` | Load balancer settings, shared by the app and the load tests |
 | `utilities/loadtest/` | Load tests for comparing versions |
-| `docker-compose.yml` | Local PostgreSQL/PostGIS database and Redis |
-| `docker-compose.app.yml` | Load balancer, two API servers, importer and migrations, on top of the file above |
+| `docker-compose.yml` | Everything that runs in Docker: PostgreSQL/PostGIS, Redis, load balancer, two API servers, importer and migrations |
 | `dev.ps1` | Starts everything for local development |
 
 Planned: AWS setup in `infra/`.
@@ -38,7 +37,8 @@ the frontend. Migrations run first. The API servers restart by themselves when y
 the code in `backend/app/`. For the importer, run `dev.ps1` again.
 
 The map shows only real outages and reports. To add made-up examples too, or bring their
-dates up to date, run `.\dev.ps1 --seed`.
+dates up to date, run `.\dev.ps1 --seed`. To start only the database and Redis, run
+`.\dev.ps1 --db`.
 
 The frontend runs in that window, and the rest runs in Docker. Ctrl+C stops the frontend and
 removes the API servers and importer. The database, Redis and load balancer keep running, so
@@ -46,11 +46,11 @@ the next start is quicker. Closing the window instead leaves everything in Docke
 
 ```powershell
 # Follow the API logs
-docker compose -f docker-compose.yml -f docker-compose.app.yml logs -f api1 api2
+docker compose logs -f api1 api2
 
 # See what the importer last fetched
-docker compose -f docker-compose.yml -f docker-compose.app.yml logs --tail 20 importer
+docker compose logs --tail 20 importer
 
 # Stop everything else in Docker
-docker compose -f docker-compose.yml -f docker-compose.app.yml stop
+docker compose stop
 ```

@@ -58,8 +58,8 @@ To run the whole app, use `dev.ps1` (see the main README). It doesn't need any o
 This is for running the tests, or one API server without Docker. It uses the same port as
 `dev.ps1`, so don't run both at once. Needs a `.env` in the repo root (copy `.env.example`).
 
-```sh
-docker compose up -d
+```powershell
+.\dev.ps1 --db   # Only Postgres and Redis
 cd backend
 python -m venv .venv
 .venv\Scripts\activate

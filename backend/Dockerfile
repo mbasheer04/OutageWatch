@@ -1,4 +1,4 @@
-# The API server as a container. docker-compose.app.yml adds code reloading for development.
+# The API server as a container. docker-compose.yml adds code reloading for development.
 FROM python:3.15-slim
 
 ENV PYTHONUNBUFFERED=1

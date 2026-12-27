@@ -35,6 +35,6 @@ async def limit_submissions(request: Request) -> None:
     """Add to a route that reports or confirms. Runs before any database work."""
     # The user's address, not the load balancer's: Uvicorn reads it from
     # X-Forwarded-For, but only if the request came from an address listed in
-    # FORWARDED_ALLOW_IPS (see docker-compose.app.yml).
+    # FORWARDED_ALLOW_IPS (see docker-compose.yml).
     host = request.client.host if request.client else "unknown"
     await submission_limiter.check(client_id(host))

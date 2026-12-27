@@ -4,32 +4,40 @@
 #
 #   .\dev.ps1          Only real outages
 #   .\dev.ps1 --seed   Also adds made-up example outages, or updates their dates
+#   .\dev.ps1 --db     Only starts Postgres and Redis, then exits
 
 $ErrorActionPreference = 'Stop'
 
 # Read from $args because PowerShell's own parameters only take one dash.
 $seed = $false
+$dbOnly = $false
 foreach ($arg in $args) {
     if ($arg -in '--seed', '-seed') { $seed = $true }
-    else { throw "Unknown option: $arg. The only one is --seed." }
+    elseif ($arg -in '--db', '-db') { $dbOnly = $true }
+    else { throw "Unknown option: $arg. Use --seed or --db." }
 }
+if ($seed -and $dbOnly) { throw 'Use --seed or --db, not both.' }
 
 $frontend = Join-Path $PSScriptRoot 'frontend'
 $vite = Join-Path $frontend 'node_modules\vite\bin\vite.js'
-if (-not (Test-Path $vite)) {
+if (-not $dbOnly -and -not (Test-Path $vite)) {
     throw 'The frontend packages are missing. Run "npm install" in the frontend folder first.'
 }
 
-$composeArgs = @(
-    '--project-directory', $PSScriptRoot
-    '-f', (Join-Path $PSScriptRoot 'docker-compose.yml')
-    '-f', (Join-Path $PSScriptRoot 'docker-compose.app.yml')
-)
+$composeArgs = '-f', (Join-Path $PSScriptRoot 'docker-compose.yml')
 
 # Start with a new load balancer. One left running without any API servers is marked
 # unhealthy, and --wait below gives up as soon as it sees that. This also picks up
 # changes to haproxy.cfg.
 docker compose @composeArgs rm --stop --force lb
+
+if ($dbOnly) {
+    docker compose @composeArgs up -d --wait db redis
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Postgres and Redis did not start. If Docker is not running, start it with: docker desktop start'
+    }
+    exit
+}
 
 # --build picks up new Python packages and migrations, and is quick if nothing changed.
 # --remove-orphans clears out containers this setup no longer uses.
