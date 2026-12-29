@@ -1,0 +1,60 @@
+{
+  "test": "failure",
+  "target": "api",
+  "frozen": true,
+  "down_s": 20,
+  "version": "v2",
+  "ran_at": "2026-12-29T13:24:58+00:00",
+  "checks": {
+    "Busy map area": {
+      "before": {
+        "success": 1.0,
+        "p95_ms": 15.5
+      },
+      "broken": {
+        "success": 0.988,
+        "p95_ms": 11.3
+      },
+      "after": {
+        "success": 1.0,
+        "p95_ms": 13.0
+      },
+      "recovery_s": 0
+    },
+    "New map area": {
+      "before": {
+        "success": 1.0,
+        "p95_ms": 20.2
+      },
+      "broken": {
+        "success": 0.975,
+        "p95_ms": 19.4
+      },
+      "after": {
+        "success": 1.0,
+        "p95_ms": 17.2
+      },
+      "recovery_s": 0
+    },
+    "Send a report": {
+      "before": {
+        "success": 1.0,
+        "p95_ms": 33.1
+      },
+      "broken": {
+        "success": 0.926,
+        "p95_ms": 27.0
+      },
+      "after": {
+        "success": 1.0,
+        "p95_ms": 22.5
+      },
+      "recovery_s": 0
+    }
+  },
+  "reports": {
+    "confirmed": 297,
+    "lost": 0,
+    "saved_but_reported_failed": 6
+  }
+}
